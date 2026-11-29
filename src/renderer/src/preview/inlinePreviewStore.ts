@@ -10,13 +10,18 @@ import { inlinePreviewFor, type InlinePreviewMode } from './inlinePreviews';
 interface InlinePreviewState {
   modes: Record<string, InlinePreviewMode>;
   togglePreview: (groupId: string, tab: EditorTab) => void;
+  setMode: (groupId: string, tab: EditorTab, mode: InlinePreviewMode) => void;
 }
 
 function modeKey(groupId: string, tabId: string): string {
   return `${groupId}\u0000${tabId}`;
 }
 
-function isPreviewed(modes: InlinePreviewState['modes'], groupId: string, tab: EditorTab | undefined): boolean {
+function isPreviewed(
+  modes: InlinePreviewState['modes'],
+  groupId: string,
+  tab: EditorTab | undefined,
+): boolean {
   const descriptor = inlinePreviewFor(tab);
   if (!descriptor || !tab) return false;
   return (modes[modeKey(groupId, tab.id)] ?? descriptor.defaultMode) === 'preview';
@@ -29,6 +34,11 @@ export const useInlinePreviewStore = create<InlinePreviewState>((set) => ({
       if (!inlinePreviewFor(tab)) return state;
       const next: InlinePreviewMode = isPreviewed(state.modes, groupId, tab) ? 'source' : 'preview';
       return { modes: { ...state.modes, [modeKey(groupId, tab.id)]: next } };
+    }),
+  setMode: (groupId, tab, mode) =>
+    set((state) => {
+      if (!inlinePreviewFor(tab)) return state;
+      return { modes: { ...state.modes, [modeKey(groupId, tab.id)]: mode } };
     }),
 }));
 

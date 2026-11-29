@@ -4,6 +4,7 @@ import type { FileOperationResult, FileTreeNode, WorkspaceFolderResult } from '@
 import { isBinaryPreviewPath } from '@shared/image-types';
 import { languageIdFromPath } from '@shared/language-registry';
 import { useEditorStore } from '../../store/useEditorStore';
+import { usePinnedFilesStore } from '../../store/usePinnedFilesStore';
 import type { useWorkspaceTree } from './useWorkspaceTree';
 import type { TreeClipboard, TreeContextMenu, TreeCreatePrompt } from './types';
 import { hasValidChildName, parentDirectory, separatorFor } from './treeUtils';
@@ -128,6 +129,7 @@ export function useFileTreeOperations({
       }
     }
     useEditorStore.getState().updateRenamedPath(oldPath, result.path, result.uri);
+    if (workspace) usePinnedFilesStore.getState().renamePath(workspace.rootPath, oldPath, result.path);
   }
 
   function copyNode(menu: TreeContextMenu): void {
@@ -153,6 +155,7 @@ export function useFileTreeOperations({
     if (!window.confirm(`Delete ${kind} “${menu.node.name}”?`)) return;
     void runFileOperation(async () => {
       await window.api.file.delete({ path: menu.node!.path });
+      if (workspace) usePinnedFilesStore.getState().removePath(workspace.rootPath, menu.node!.path);
       await tree.refreshDirectory(parentPath);
     });
   }
@@ -205,6 +208,12 @@ export function useFileTreeOperations({
     closeContextMenu();
   }
 
+  function togglePin(menu: TreeContextMenu): void {
+    if (!menu.node || menu.node.type !== 'file' || !workspace) return;
+    usePinnedFilesStore.getState().togglePin(workspace.rootPath, menu.node.path);
+    closeContextMenu();
+  }
+
   function revealInFolder(menu: TreeContextMenu): void {
     if (!menu.node) return;
     void window.api.file.revealInFolder(menu.node.path).catch(console.error);
@@ -230,5 +239,6 @@ export function useFileTreeOperations({
     copyAbsolutePath,
     copyRelativePath,
     revealInFolder,
+    togglePin,
   };
 }

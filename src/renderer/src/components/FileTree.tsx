@@ -1,7 +1,9 @@
 import type { FormEvent } from 'react';
 import { useMenuPosition } from '../hooks/useMenuPosition';
 import { useEditorStore } from '../store/useEditorStore';
+import { isPinned } from '../store/usePinnedFilesStore';
 import { InlineCreateRow } from './fileTree/InlineCreateRow';
+import { PinnedFiles } from './fileTree/PinnedFiles';
 import { TreeNode } from './fileTree/TreeNode';
 import { CreateContext, TreeDragContext } from './fileTree/types';
 import type { TreeContextMenu } from './fileTree/types';
@@ -70,6 +72,7 @@ export function FileTree() {
           ) : null}
         </div>
       </div>
+      {workspace ? <PinnedFiles workspace={workspace} activePath={activeTabPath} /> : null}
       <div
         className={`file-tree-body ${workspace && dragAndDrop.dropTarget === workspace.rootPath ? 'drop-target' : ''}`}
         ref={tree.bodyRef}
@@ -112,7 +115,13 @@ export function FileTree() {
           </TreeDragContext.Provider>
         )}
       </div>
-      {contextMenu ? <FileTreeContextMenu contextMenu={contextMenu} operations={operations} /> : null}
+      {contextMenu ? (
+        <FileTreeContextMenu
+          contextMenu={contextMenu}
+          operations={operations}
+          pinned={contextMenu.node ? isPinned(workspace?.rootPath, contextMenu.node.path) : false}
+        />
+      ) : null}
     </aside>
   );
 }
@@ -120,9 +129,10 @@ export function FileTree() {
 interface FileTreeContextMenuProps {
   contextMenu: TreeContextMenu;
   operations: ReturnType<typeof useFileTreeOperations>;
+  pinned: boolean;
 }
 
-function FileTreeContextMenu({ contextMenu, operations }: FileTreeContextMenuProps) {
+function FileTreeContextMenu({ contextMenu, operations, pinned }: FileTreeContextMenuProps) {
   const menu = useMenuPosition<HTMLDivElement>(contextMenu.x, contextMenu.y);
   return (
     <div
@@ -139,6 +149,12 @@ function FileTreeContextMenu({ contextMenu, operations }: FileTreeContextMenuPro
         Paste{operations.clipboard ? ` "${operations.clipboard.name}"` : ''}
       </button>
       <div className="tree-context-separator" />
+      {contextMenu.node?.type === 'file' ? (
+        <>
+          <button onClick={() => operations.togglePin(contextMenu)}>{pinned ? 'Unpin' : 'Pin'}</button>
+          <div className="tree-context-separator" />
+        </>
+      ) : null}
       <button disabled={!contextMenu.node} onClick={() => operations.copyAbsolutePath(contextMenu)}>
         Copy Path
       </button>

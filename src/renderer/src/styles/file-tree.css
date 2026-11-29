@@ -1,6 +1,7 @@
 .file-tree {
   display: grid;
-  grid-template-rows: 40px minmax(0, 1fr);
+  /* Header, optional Pinned section, tree. */
+  grid-template-rows: 40px auto minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
   border-right: 1px solid var(--border-subtle);
@@ -71,6 +72,7 @@
   stroke-width: 1.35;
 }
 .file-tree-body {
+  grid-row: 3;
   overflow: auto;
   padding: 8px 6px 14px;
   font-size: 12.5px;
@@ -210,4 +212,73 @@
   color: var(--fg);
   font-family: var(--tree-view-font-family);
   font-size: 12px;
+}
+
+.pinned-files {
+  grid-row: 2;
+  overflow: auto;
+  max-height: 40vh;
+  padding: 6px 6px 6px;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 12.5px;
+  scrollbar-width: thin;
+}
+.pinned-files-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 22px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-family);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  text-align: left;
+  cursor: pointer;
+}
+.pinned-files-header:hover { color: var(--fg); }
+.pinned-file { position: relative; }
+.pinned-file .tree-row { padding-right: 28px; }
+.pinned-file-dir {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  opacity: 0.8;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
+}
+.pinned-file-unpin {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.pinned-file:hover .pinned-file-unpin,
+.pinned-file-unpin:focus-visible { display: grid; }
+.pinned-file-unpin:hover { background: var(--active); color: var(--fg); }
+.pinned-file-unpin svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 1.5;
 }
