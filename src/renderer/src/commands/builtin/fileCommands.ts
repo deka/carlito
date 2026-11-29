@@ -4,8 +4,9 @@ import { getModel, getOrCreateModel } from '../../editor/models';
 import { closeTabWithPrompt, saveActiveTab, saveAllTabs } from '../../editor/saveActions';
 import { ensureLanguageClient } from '../../lsp/LanguageClientService';
 import { activeTab, useEditorStore } from '../../store/useEditorStore';
+import { usePinnedFilesStore } from '../../store/usePinnedFilesStore';
 import { registerCommand } from '../registry';
-import { rootFor, titleFromPath } from './pathUtils';
+import { relativePath, rootFor, titleFromPath } from './pathUtils';
 import { isTerminalUri } from '../../terminal/terminalTabs';
 import { flushRichEdits } from '../../markdown/pendingRichEdits';
 
@@ -64,12 +65,23 @@ async function saveAs(): Promise<void> {
   useEditorStore.getState().markSaved(tab.uri, result);
 }
 
+/** Pin or unpin the active tab's file in the Explorer's Pinned section. */
+function togglePinActiveFile(): void {
+  const tab = activeTab();
+  const workspace = useEditorStore.getState().workspace;
+  if (!tab || !workspace || !tab.uri.startsWith('file:')) return;
+  // Only workspace files: the window can't reopen outside paths after a restart.
+  if (relativePath(tab.path, workspace.rootPath) === tab.path) return;
+  usePinnedFilesStore.getState().togglePin(workspace.rootPath, tab.path);
+}
+
 export function registerFileCommands(): void {
   registerCommand({ id: 'file.new', title: 'New File', keybinding: 'Ctrl+N', run: newFile });
   registerCommand({ id: 'file.open', title: 'Open File', keybinding: 'Ctrl+O', run: openFile });
   registerCommand({ id: 'file.save', title: 'Save', keybinding: 'Ctrl+S', run: saveFile });
   registerCommand({ id: 'file.saveAll', title: 'Save All', keybinding: 'Ctrl+Alt+S', run: saveAllTabs });
   registerCommand({ id: 'file.saveAs', title: 'Save As', keybinding: 'Ctrl+Shift+S', run: saveAs });
+  registerCommand({ id: 'file.togglePin', title: 'Pin/Unpin Active File', run: togglePinActiveFile });
   registerCommand({
     id: 'tab.close',
     title: 'Close Tab',
