@@ -10,7 +10,7 @@ import type {
   GitPullResult,
   GitStatusResult,
 } from '@shared/file-types';
-import { gitCommit, gitExec, gitExecRaw, gitPull, gitPush, gitStage, gitUnstage } from './git-exec';
+import { gitCommit, gitDiscard, gitExec, gitExecRaw, gitPull, gitPush, gitStage, gitUnstage } from './git-exec';
 import { getGitBranch, getGitStatus } from './git-status';
 import { isPathInsideOrEqual } from './file-operations';
 import { authorizeWindowPath, windowFromEvent } from './workspace-state';
@@ -122,6 +122,12 @@ export function registerGitHandlers(): void {
     IPC.gitUnstage,
     async (event, request: GitPathsRequest): Promise<GitActionResult> =>
       runOnPaths(windowFromEvent(event), request, gitUnstage),
+  );
+
+  ipcMain.handle(
+    IPC.gitDiscard,
+    async (event, request: GitPathsRequest): Promise<GitActionResult> =>
+      runOnPaths(windowFromEvent(event), request, gitDiscard),
   );
 
   ipcMain.handle(

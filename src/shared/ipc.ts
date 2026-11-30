@@ -31,6 +31,7 @@ export const IPC = {
   gitPush: 'git:push',
   gitStage: 'git:stage',
   gitUnstage: 'git:unstage',
+  gitDiscard: 'git:discard',
   gitCommit: 'git:commit',
   workspaceOpenFolderDialog: 'workspace:openFolderDialog',
   workspaceCurrentFolder: 'workspace:currentFolder',

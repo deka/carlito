@@ -131,6 +131,8 @@ export const api = Object.freeze({
       ipcRenderer.invoke(IPC.gitStage, request) as Promise<GitActionResult>,
     unstage: (request: GitPathsRequest) =>
       ipcRenderer.invoke(IPC.gitUnstage, request) as Promise<GitActionResult>,
+    discard: (request: GitPathsRequest) =>
+      ipcRenderer.invoke(IPC.gitDiscard, request) as Promise<GitActionResult>,
     commit: (request: GitCommitRequest) =>
       ipcRenderer.invoke(IPC.gitCommit, request) as Promise<GitActionResult>,
   },

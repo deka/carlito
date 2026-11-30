@@ -1,4 +1,4 @@
-import type { WorkspaceReplaceEdit, WorkspaceSearchMatch } from '@shared/file-types';
+import { searchMatchText, type WorkspaceReplaceEdit, type WorkspaceSearchMatch } from '@shared/file-types';
 import { computeReplacement, type ReplaceOptions } from '@shared/search-replace';
 import { flushRichEdits } from '../markdown/pendingRichEdits';
 import { useEditorStore } from '../store/useEditorStore';
@@ -22,8 +22,7 @@ export interface ReplaceOutcome {
 }
 
 export function replacementFor(match: WorkspaceSearchMatch, request: ReplaceRequest): string | null {
-  const matchText = match.preview.slice(match.matchStart, match.matchEnd);
-  return computeReplacement(matchText, request.query, request.replaceText, request.options);
+  return computeReplacement(searchMatchText(match), request.query, request.replaceText, request.options);
 }
 
 interface PlannedEdit {
@@ -46,7 +45,7 @@ function planEdits(matches: WorkspaceSearchMatch[], request: ReplaceRequest): { 
         lineNumber: match.lineNumber,
         start: match.matchStart,
         end: match.matchEnd,
-        expected: match.preview.slice(match.matchStart, match.matchEnd),
+        expected: searchMatchText(match),
         replacement,
       },
     });
@@ -178,16 +177,26 @@ export function resultsAfterReplace(
       next.push(result);
       continue;
     }
-    let { preview, matchStart, matchEnd } = result;
+    // Offsets are line indices; the preview only covers [previewStart, previewStart + preview.length).
+    let { preview, previewStart, matchStart, matchEnd } = result;
     for (const { match, replacement } of [...lineReplacements].sort((a, b) => b.match.matchStart - a.match.matchStart)) {
-      preview = preview.slice(0, match.matchStart) + replacement + preview.slice(match.matchEnd);
+      const delta = replacement.length - (match.matchEnd - match.matchStart);
+      const previewEnd = previewStart + preview.length;
+      if (match.matchEnd <= previewStart) {
+        previewStart += delta;
+      } else if (match.matchStart < previewEnd) {
+        // Replaced text inside the excerpt (or straddling one of its edges).
+        const head = preview.slice(0, Math.max(0, match.matchStart - previewStart));
+        const tail = preview.slice(Math.min(preview.length, match.matchEnd - previewStart));
+        preview = head + replacement + tail;
+        previewStart = Math.min(previewStart, match.matchStart);
+      }
       if (matchStart >= match.matchEnd) {
-        const delta = replacement.length - (match.matchEnd - match.matchStart);
         matchStart += delta;
         matchEnd += delta;
       }
     }
-    next.push({ ...result, preview, matchStart, matchEnd, column: matchStart + 1 });
+    next.push({ ...result, preview, previewStart, matchStart, matchEnd, column: matchStart + 1 });
   }
   return next;
 }

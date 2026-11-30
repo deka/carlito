@@ -195,9 +195,18 @@ export interface WorkspaceSearchMatch {
   uri: string;
   lineNumber: number;
   column: number;
+  /** Excerpt of the line around the match (long lines are clipped), starting at `previewStart`. */
   preview: string;
+  /** UTF-16 index in the line where `preview` starts. */
+  previewStart: number;
+  /** UTF-16 indices of the match in the whole line. */
   matchStart: number;
   matchEnd: number;
+}
+
+/** Text of the match, taken from its preview excerpt. */
+export function searchMatchText(match: WorkspaceSearchMatch): string {
+  return match.preview.slice(match.matchStart - match.previewStart, match.matchEnd - match.previewStart);
 }
 
 export interface WorkspaceSearchResult {

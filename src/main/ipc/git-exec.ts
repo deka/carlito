@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { join } from 'node:path';
 import type { GitActionResult, GitPullResult } from '@shared/file-types';
 
 const execFileAsync = promisify(execFile);
@@ -214,6 +215,35 @@ export async function gitUnstage(gitRoot: string, paths: string[]): Promise<GitA
         ...paths,
       ];
   return gitAction(args, gitRoot, 'git reset');
+}
+
+/**
+ * Throw away the work-tree changes of the given paths, keeping what is staged:
+ * files known to the index are restored from it, untracked files are deleted.
+ * Ignored files are never touched (`git clean` without `-x`).
+ */
+export async function gitDiscard(gitRoot: string, paths: string[]): Promise<GitActionResult> {
+  let tracked: Set<string>;
+  try {
+    const listed = await gitExecRaw(['--literal-pathspecs', 'ls-files', '-z', '--full-name', '--', ...paths], gitRoot);
+    tracked = new Set(listed.split('\0').filter(Boolean).map((path) => join(gitRoot, path)));
+  } catch (error) {
+    return { ok: false, output: error instanceof Error ? error.message : String(error) };
+  }
+  const trackedPaths = paths.filter((path) => tracked.has(path));
+  const untrackedPaths = paths.filter((path) => !tracked.has(path));
+  const outputs: string[] = [];
+  if (trackedPaths.length > 0) {
+    const result = await gitAction(['--literal-pathspecs', 'checkout', '-q', '--', ...trackedPaths], gitRoot, 'git checkout');
+    if (!result.ok) return result;
+    if (result.output) outputs.push(result.output);
+  }
+  if (untrackedPaths.length > 0) {
+    const result = await gitAction(['--literal-pathspecs', 'clean', '-f', '-q', '--', ...untrackedPaths], gitRoot, 'git clean');
+    if (!result.ok) return result;
+    if (result.output) outputs.push(result.output);
+  }
+  return { ok: true, output: outputs.join('\n') };
 }
 
 /** Commit the index with the given message (passed as an argument, never through a shell). */
