@@ -56,7 +56,7 @@ function sameFiles(a: GitChangedFile[], b: GitChangedFile[]): boolean {
   });
 }
 
-type GitBusyAction = 'pull' | 'push' | 'stage' | 'unstage' | 'commit';
+type GitBusyAction = 'pull' | 'push' | 'stage' | 'unstage' | 'discard' | 'commit';
 
 /** Paths to hand to git for a file: unstaging a rename must also restore its source path. */
 function actionPaths(files: GitChangedFile[], section: GitFileSection): string[] {
@@ -75,9 +75,10 @@ interface GitSectionProps {
   disabled: boolean;
   onAction: (files: GitChangedFile[], section: GitFileSection) => void;
   onOpen: (file: GitChangedFile) => void;
+  onDiscard?: (files: GitChangedFile[]) => void;
 }
 
-function GitSection({ title, section, files, disabled, onAction, onOpen }: GitSectionProps) {
+function GitSection({ title, section, files, disabled, onAction, onOpen, onDiscard }: GitSectionProps) {
   const allTitle = section === 'staged' ? 'Unstage all changes' : 'Stage all changes';
   return (
     <div className="git-panel-section">
@@ -101,6 +102,7 @@ function GitSection({ title, section, files, disabled, onAction, onOpen }: GitSe
         disabled={disabled}
         onAction={(selected) => onAction(selected, section)}
         onOpen={onOpen}
+        onDiscard={onDiscard}
       />
     </div>
   );
@@ -257,6 +259,27 @@ export function GitPanel() {
     [runAction],
   );
 
+  const discard = useCallback(
+    (selected: GitChangedFile[]) => {
+      if (selected.length === 0) return;
+      const untracked = selected.filter((file) => file.unstaged === 'untracked').length;
+      const target =
+        selected.length === 1 ? `“${selected[0]!.relativePath}”` : `${selected.length} files`;
+      const warning =
+        untracked === 0
+          ? ''
+          : untracked === selected.length
+            ? selected.length === 1
+              ? '\n\nThis file is untracked and will be deleted.'
+              : '\n\nThese files are untracked and will be deleted.'
+            : `\n\n${untracked} untracked file${untracked === 1 ? '' : 's'} will be deleted.`;
+      if (!window.confirm(`Discard changes in ${target}? This cannot be undone.${warning}`)) return;
+      const paths = selected.map((file) => file.path);
+      void runAction('discard', (root) => window.api.git.discard({ rootPath: root, paths }));
+    },
+    [runAction],
+  );
+
   const canCommit = Boolean(draft.trim()) && stagedFiles.length > 0 && !busy;
   const commit = useCallback(() => {
     if (!canCommit) return;
@@ -371,6 +394,7 @@ export function GitPanel() {
             disabled={Boolean(busy)}
             onAction={stageOrUnstage}
             onOpen={openFile}
+            onDiscard={discard}
           />
         ) : null}
       </div>

@@ -1,7 +1,9 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
 import type { GitChangedFile, GitFileStatus } from '@shared/file-types';
 import { titleFromPath } from '../commands/builtin/pathUtils';
 import { statusLabels, statusTitles } from '../git/gitStatusMaps';
+import { useContextMenuDismiss } from '../hooks/useContextMenuDismiss';
+import { useMenuPosition } from '../hooks/useMenuPosition';
 
 export type GitFileSection = 'staged' | 'unstaged';
 
@@ -12,7 +14,15 @@ interface GitFileListProps {
   onAction: (files: GitChangedFile[]) => void;
   /** Show the changes of a file. */
   onOpen: (file: GitChangedFile) => void;
+  /** Throw away the work-tree changes of the given files (Changes section only). */
+  onDiscard?: (files: GitChangedFile[]) => void;
   disabled: boolean;
+}
+
+interface GitRowMenu {
+  x: number;
+  y: number;
+  files: GitChangedFile[];
 }
 
 interface GitTreeFolder {
@@ -72,7 +82,53 @@ const chevron = (
   </svg>
 );
 
-export function GitFileList({ files, section, onAction, onOpen, disabled }: GitFileListProps) {
+interface GitRowContextMenuProps {
+  menu: GitRowMenu;
+  actionTitle: string;
+  disabled: boolean;
+  onAction: (files: GitChangedFile[]) => void;
+  onDiscard?: (files: GitChangedFile[]) => void;
+  onClose: () => void;
+}
+
+function GitRowContextMenu({ menu, actionTitle, disabled, onAction, onDiscard, onClose }: GitRowContextMenuProps) {
+  const position = useMenuPosition<HTMLDivElement>(menu.x, menu.y);
+  const run = (action: (files: GitChangedFile[]) => void) => {
+    onClose();
+    action(menu.files);
+  };
+  // `git checkout` refuses unmerged paths: resolve conflicts first.
+  const hasConflict = menu.files.some((file) => file.status === 'conflict');
+  return (
+    <div
+      className="tree-context-menu"
+      ref={position.ref}
+      style={position.style}
+      onClick={(event) => event.stopPropagation()}
+      onContextMenu={(event) => event.preventDefault()}
+    >
+      <button type="button" disabled={disabled} onClick={() => run(onAction)}>
+        {actionTitle}
+      </button>
+      {onDiscard ? (
+        <>
+          <div className="tree-context-separator" />
+          <button
+            type="button"
+            className="danger"
+            disabled={disabled || hasConflict}
+            title={hasConflict ? 'Resolve the conflict first' : undefined}
+            onClick={() => run(onDiscard)}
+          >
+            Discard Changes
+          </button>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+export function GitFileList({ files, section, onAction, onOpen, onDiscard, disabled }: GitFileListProps) {
   const tree = useMemo(() => buildTree(files), [files]);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
   const toggleFolder = useCallback((key: string) => {
@@ -82,6 +138,15 @@ export function GitFileList({ files, section, onAction, onOpen, disabled }: GitF
       return next;
     });
   }, []);
+
+  const [menu, setMenu] = useState<GitRowMenu | undefined>(undefined);
+  const closeMenu = useCallback(() => setMenu(undefined), []);
+  useContextMenuDismiss(menu !== undefined, closeMenu);
+  const openMenu = (event: MouseEvent, selected: GitChangedFile[]) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setMenu({ x: event.clientX, y: event.clientY, files: selected });
+  };
 
   const actionLabel = section === 'staged' ? '−' : '+';
   const actionTitle = section === 'staged' ? 'Unstage' : 'Stage';
@@ -94,7 +159,7 @@ export function GitFileList({ files, section, onAction, onOpen, disabled }: GitF
           const isCollapsed = collapsed.has(child.key);
           return (
             <li className="git-panel-folder" key={`d:${child.key}`}>
-              <div className="git-panel-row" title={child.key}>
+              <div className="git-panel-row" title={child.key} onContextMenu={(event) => openMenu(event, child.allFiles)}>
                 <button
                   className="git-panel-open git-panel-folder-open"
                   type="button"
@@ -126,7 +191,12 @@ export function GitFileList({ files, section, onAction, onOpen, disabled }: GitF
         {folder.files.map((file) => {
           const status = sectionStatus(file, section);
           return (
-            <li className="git-panel-row" key={file.path} title={`${statusTitles[status]} · ${file.relativePath}`}>
+            <li
+              className="git-panel-row"
+              key={file.path}
+              title={`${statusTitles[status]} · ${file.relativePath}`}
+              onContextMenu={(event) => openMenu(event, [file])}
+            >
               <button className="git-panel-open" type="button" style={indent(depth)} onClick={() => onOpen(file)}>
                 <span className={`git-panel-status git-${status}`}>{statusLabels[status]}</span>
                 <span className="git-panel-file">
@@ -150,5 +220,19 @@ export function GitFileList({ files, section, onAction, onOpen, disabled }: GitF
     );
   }
 
-  return <ul className="git-panel-list">{renderFolder(tree, 0)}</ul>;
+  return (
+    <>
+      <ul className="git-panel-list">{renderFolder(tree, 0)}</ul>
+      {menu ? (
+        <GitRowContextMenu
+          menu={menu}
+          actionTitle={actionTitle}
+          disabled={disabled}
+          onAction={onAction}
+          onDiscard={section === 'unstaged' ? onDiscard : undefined}
+          onClose={closeMenu}
+        />
+      ) : null}
+    </>
+  );
 }
