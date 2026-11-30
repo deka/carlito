@@ -10,10 +10,13 @@ interface HighlightedPreviewProps {
 }
 
 export function HighlightedPreview({ result, replacement }: HighlightedPreviewProps) {
-  let before = result.preview.slice(0, result.matchStart).trimStart();
-  if (before.length > leadingContext) before = `…${before.slice(-leadingContext)}`;
-  const matched = result.preview.slice(result.matchStart, result.matchEnd);
-  const after = result.preview.slice(result.matchEnd, result.matchEnd + 240);
+  const start = result.matchStart - result.previewStart;
+  const end = result.matchEnd - result.previewStart;
+  let before = result.preview.slice(0, start);
+  if (result.previewStart === 0) before = before.trimStart();
+  if (before.length > leadingContext || result.previewStart > 0) before = `…${before.slice(-leadingContext)}`;
+  const matched = result.preview.slice(start, end);
+  const after = result.preview.slice(end, end + 240);
   return (
     <span className="search-preview">
       {before}

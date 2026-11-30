@@ -25,14 +25,37 @@ interface RgJsonMatch {
   };
 }
 
+/** Context kept around a match: a whole minified line per match would exhaust memory. */
+const previewContextBefore = 100;
+const previewContextAfter = 300;
+
+const isLowSurrogate = (text: string, index: number): boolean => {
+  const code = text.charCodeAt(index);
+  return code >= 0xdc00 && code <= 0xdfff;
+};
+
 function matchResult(
   path: string,
   lineNumber: number,
-  preview: string,
+  line: string,
   matchStart: number,
   matchEnd: number,
 ): WorkspaceSearchMatch {
-  return { path, uri: pathToFileURL(path).toString(), lineNumber, column: matchStart + 1, preview, matchStart, matchEnd };
+  // The match itself is always kept whole: replacing checks its text against the file.
+  let previewStart = Math.max(0, matchStart - previewContextBefore);
+  if (previewStart > 0 && isLowSurrogate(line, previewStart)) previewStart -= 1;
+  let previewEnd = Math.min(line.length, matchEnd + previewContextAfter);
+  if (previewEnd < line.length && isLowSurrogate(line, previewEnd)) previewEnd += 1;
+  return {
+    path,
+    uri: pathToFileURL(path).toString(),
+    lineNumber,
+    column: matchStart + 1,
+    preview: line.slice(previewStart, previewEnd),
+    previewStart,
+    matchStart,
+    matchEnd,
+  };
 }
 
 function parseRipgrepJson(output: string, maxResults: number): WorkspaceSearchResult {
@@ -54,7 +77,15 @@ function parseRipgrepJson(output: string, maxResults: number): WorkspaceSearchRe
     const preview = lineText.replace(/\r?\n$/, '');
     // ripgrep reports byte offsets; editors and replacements need UTF-16 string indices.
     const bytes = Buffer.from(lineText, 'utf8');
-    const toIndex = (byteOffset: number): number => bytes.subarray(0, byteOffset).toString('utf8').length;
+    // Submatches come in order: convert incrementally rather than decoding the line prefix each time.
+    let lastByte = 0;
+    let lastIndex = 0;
+    const toIndex = (byteOffset: number): number => {
+      if (byteOffset < lastByte) return bytes.subarray(0, byteOffset).toString('utf8').length;
+      lastIndex += bytes.subarray(lastByte, byteOffset).toString('utf8').length;
+      lastByte = byteOffset;
+      return lastIndex;
+    };
     for (const submatch of event.data.submatches ?? []) {
       const start = toIndex(submatch.start);
       const end = Math.min(toIndex(submatch.end), preview.length);
