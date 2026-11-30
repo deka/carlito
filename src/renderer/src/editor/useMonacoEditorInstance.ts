@@ -3,12 +3,7 @@ import type { RefObject } from 'react';
 import * as monaco from '@codingame/monaco-vscode-editor-api';
 import { ensureVscodeServices } from '../vscode/servicesReady';
 import { editorOptions } from './editorOptions';
-import {
-  hasEditorForGroup,
-  registerEditor,
-  setActiveEditor,
-  unregisterEditor,
-} from './editorRegistry';
+import { hasEditorForGroup, registerEditor, unregisterEditor } from './editorRegistry';
 import { recordNavigationLocation } from './navigationHistory';
 
 export function useMonacoEditorInstance({
@@ -40,7 +35,6 @@ export function useMonacoEditorInstance({
         requestAnimationFrame(() => editor.layout());
         registerEditor(groupId, editor);
         focusDisposable = editor.onDidFocusEditorWidget(() => {
-          setActiveEditor(editor);
           setActiveGroup(groupId);
           recordNavigationLocation(editor);
         });

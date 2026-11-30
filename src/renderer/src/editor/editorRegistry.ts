@@ -1,14 +1,49 @@
 import * as monaco from '@codingame/monaco-vscode-editor-api';
 import { useEditorStore } from '../store/useEditorStore';
 import { editorOptions, setSoftWrapEnabled } from './editorOptions';
+import { activeGroupContent } from './groupContent';
 import { updateGitGutter } from './gitGutter';
 
+/** One Monaco editor per editor group. The store's active group decides which one commands target. */
 const editors = new Map<string, monaco.editor.IStandaloneCodeEditor>();
+/** Read-only diff editors (git changes tabs), for find. */
+const diffEditors = new Map<string, monaco.editor.IStandaloneDiffEditor>();
 const pendingReveals = new Map<string, { uri: string; position: monaco.IPosition }>();
-let activeEditor: monaco.editor.IStandaloneCodeEditor | null = null;
 
-export function getEditor(): monaco.editor.IStandaloneCodeEditor | null {
-  return activeEditor ?? editors.values().next().value ?? null;
+/**
+ * The editor keyboard commands act on: the active group's, and only while its
+ * source is visible. A group showing a preview, terminal or image has none, so
+ * commands never fall through to an editor in another split.
+ */
+export function getActiveCodeEditor(): monaco.editor.IStandaloneCodeEditor | undefined {
+  const { groupId, kind } = activeGroupContent();
+  return kind === 'source' ? editors.get(groupId) : undefined;
+}
+
+/**
+ * The editor Ctrl+F / F3 act on: the active source editor, or in a changes tab
+ * the side of the diff that has focus (the modified side by default).
+ */
+export function getActiveFindEditor(): monaco.editor.ICodeEditor | undefined {
+  const { groupId, kind } = activeGroupContent();
+  if (kind !== 'diff') return getActiveCodeEditor();
+  const diffEditor = diffEditors.get(groupId);
+  if (!diffEditor) return undefined;
+  const original = diffEditor.getOriginalEditor();
+  return original.hasTextFocus() ? original : diffEditor.getModifiedEditor();
+}
+
+/** The owner disposes the diff editor; the registry only forgets it. */
+export function registerDiffEditor(groupId: string, editor: monaco.editor.IStandaloneDiffEditor): () => void {
+  diffEditors.set(groupId, editor);
+  return () => {
+    if (diffEditors.get(groupId) === editor) diffEditors.delete(groupId);
+  };
+}
+
+/** Editors currently attached to the model of `uri` (several splits can show one file). */
+export function editorsShowing(uri: string): monaco.editor.IStandaloneCodeEditor[] {
+  return [...editors.values()].filter((editor) => editor.getModel()?.uri.toString() === uri);
 }
 
 export function getEditorForGroup(groupId: string): monaco.editor.IStandaloneCodeEditor | undefined {
@@ -21,22 +56,11 @@ export function hasEditorForGroup(groupId: string): boolean {
 
 export function registerEditor(groupId: string, editor: monaco.editor.IStandaloneCodeEditor): void {
   editors.set(groupId, editor);
-  activeEditor = editor;
 }
 
 export function unregisterEditor(groupId: string): void {
-  const editor = editors.get(groupId);
-  editor?.dispose();
+  editors.get(groupId)?.dispose();
   editors.delete(groupId);
-  if (activeEditor === editor) activeEditor = editors.values().next().value ?? null;
-}
-
-export function setActiveEditor(editor: monaco.editor.IStandaloneCodeEditor | null): void {
-  activeEditor = editor;
-}
-
-export function setActiveEditorForGroup(groupId: string): void {
-  activeEditor = editors.get(groupId) ?? activeEditor;
 }
 
 export function getEditorGroupId(editor: monaco.editor.ICodeEditor): string | undefined {

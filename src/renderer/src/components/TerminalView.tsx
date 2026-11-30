@@ -45,6 +45,8 @@ export function TerminalView({ groupId }: Props) {
   }, [uri]);
 
   useEffect(() => {
+    // Only in the active group: a terminal re-attached in a background split
+    // must not steal the active group.
     if (uri && isActiveGroup) focusTerminal(uri);
   }, [uri, isActiveGroup]);
 
@@ -81,7 +83,6 @@ export function TerminalView({ groupId }: Props) {
     <div
       className="editor-stack terminal-view"
       ref={containerRef}
-      onMouseDown={() => useEditorStore.getState().setActiveGroup(groupId)}
       onContextMenu={openContextMenu}
     >
       {contextMenu

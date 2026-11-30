@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, type ComponentType, type LazyExoticComponent } from 'react';
 import { inlinePreviewKind, type InlinePreviewKind, type InlinePreviewProps } from '../../preview/inlinePreviews';
 import { useInlinePreviewStore, useIsInlinePreviewed } from '../../preview/inlinePreviewStore';
-import type { EditorTab } from '../../store/useEditorStore';
+import { isActiveGroup, type EditorTab } from '../../store/useEditorStore';
 
 /** One lazily loaded component per inline preview kind: adding a kind without one fails to typecheck. */
 const previewComponents: Record<InlinePreviewKind, LazyExoticComponent<ComponentType<InlinePreviewProps>>> = {
@@ -28,7 +28,8 @@ function InlinePreviewOverlay({ groupId, tab, kind }: { groupId: string; tab: Ed
     // Take focus away from the hidden source editor so typing cannot edit it.
     const focused = document.activeElement;
     if (focused instanceof HTMLElement && overlay.parentElement?.contains(focused)) focused.blur();
-    overlay.focus({ preventScroll: true });
+    // A background split must not take focus (that would make it the active group).
+    if (isActiveGroup(groupId)) overlay.focus({ preventScroll: true });
     // The source editor may still grab focus after the overlay mounts (a tab that
     // opens straight into preview while Monaco attaches its model): keep it out.
     const stack = overlay.parentElement;
@@ -41,7 +42,11 @@ function InlinePreviewOverlay({ groupId, tab, kind }: { groupId: string; tab: Ed
       const current = document.activeElement;
       if (current && current !== document.body && !overlay.contains(current)) return;
       void import('../../editor/editorRegistry')
-        .then(({ getEditorForGroup }) => getEditorForGroup(groupId)?.focus())
+        .then(({ getEditorForGroup }) => {
+          // Only refocus while this group is active (the tab may have been dragged to
+          // another split, or the user moved on): never steal the active group.
+          if (isActiveGroup(groupId)) getEditorForGroup(groupId)?.focus();
+        })
         .catch(console.error);
     };
   }, [groupId, tab.id]);

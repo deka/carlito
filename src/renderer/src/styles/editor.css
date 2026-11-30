@@ -98,6 +98,10 @@
   line-height: 1.7;
 }
 
+.markdown-preview-content:focus {
+  outline: none;
+}
+
 .markdown-preview-content > :first-child {
   margin-top: 0;
 }
@@ -859,4 +863,84 @@
 .image-preview-error {
   margin: auto;
   color: var(--muted);
+}
+
+/* Find bar over rendered Markdown (Monaco's find widget does not reach previews). */
+.preview-find-bar {
+  position: absolute;
+  top: 84px;
+  right: 18px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+  font-size: 12px;
+}
+
+.preview-find-bar input {
+  width: 200px;
+  padding: 4px 8px;
+  border: 1px solid var(--border, var(--border-subtle));
+  border-radius: 5px;
+  outline: none;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+
+.preview-find-bar input:focus {
+  border-color: var(--accent);
+}
+
+.preview-find-status {
+  min-width: 64px;
+  padding: 0 4px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.preview-find-status.empty {
+  color: var(--danger, #e06c75);
+}
+
+.preview-find-bar button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted-strong);
+  cursor: pointer;
+}
+
+.preview-find-bar button:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+
+.preview-find-bar svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+::highlight(carlo-preview-find) {
+  background-color: rgba(var(--accent-rgb, 139, 124, 255), 0.25);
+}
+
+::highlight(carlo-preview-find-current) {
+  background-color: rgba(var(--accent-rgb, 139, 124, 255), 0.6);
+  color: var(--fg);
 }

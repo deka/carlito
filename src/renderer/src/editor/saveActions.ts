@@ -1,11 +1,29 @@
-import type { CodeAction, Command } from 'vscode';
+import type { CodeAction, Command, TextEdit } from 'vscode';
 import type { EditorTab } from '../store/useEditorStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { activeTab, isUriOpen, useEditorStore } from '../store/useEditorStore';
 import { disposeModel, getModel, isModelDirty, markModelSaved, replaceModelUri } from './models';
 import { invalidateGitBaseline } from './gitGutter';
-import { isTerminalUri } from '../terminal/terminalTabs';
+import { isTerminalUri } from '../terminal/terminalUri';
 import { flushAllRichEdits, flushRichEdits } from '../markdown/pendingRichEdits';
+import { sourceUriFromMarkdownPreviewUri } from '../markdown/previewTabs';
+
+/**
+ * The tab whose file a save acts on: a "preview to the side" tab saves its
+ * source document, every other tab saves itself. Undefined when the preview's
+ * source tab is closed: there is nothing unsaved to write.
+ */
+export function documentTab(tab: EditorTab): EditorTab | undefined {
+  const sourceUri = sourceUriFromMarkdownPreviewUri(tab.uri);
+  if (sourceUri === undefined) return tab;
+  return useEditorStore.getState().tabs.find((candidate) => candidate.uri === sourceUri);
+}
+
+/** Active tab, resolved to the document a save writes. */
+export function activeDocumentTab(): EditorTab | undefined {
+  const tab = activeTab();
+  return tab ? documentTab(tab) : undefined;
+}
 
 async function organizeImports(tab: EditorTab): Promise<void> {
   const model = getModel(tab.uri);
@@ -47,16 +65,37 @@ async function organizeImports(tab: EditorTab): Promise<void> {
   await vscode.commands.executeCommand(action.command, ...(action.arguments ?? []));
 }
 
+/** Format through the language server's edits, for a file no editor shows (e.g. saved from its side preview). */
+async function formatModel(tab: EditorTab): Promise<void> {
+  const model = getModel(tab.uri);
+  if (!model) return;
+  const vscode = await import('vscode');
+  const uri = vscode.Uri.parse(tab.uri);
+  const { tabSize, insertSpaces } = model.getOptions();
+  const edits = await vscode.commands.executeCommand<TextEdit[]>('vscode.executeFormatDocumentProvider', uri, {
+    tabSize,
+    insertSpaces,
+  });
+  if (!edits?.length) return;
+  const edit = new vscode.WorkspaceEdit();
+  edit.set(uri, edits);
+  if (!(await vscode.workspace.applyEdit(edit))) {
+    throw new Error('The format workspace edit could not be applied');
+  }
+}
+
 async function runActiveTabSaveActions(tab: EditorTab): Promise<void> {
   const settings = useSettingsStore.getState().config.mainView;
   if (!settings.formatOnSave && !settings.organizeImportsOnSave) return;
-  if (activeTab()?.id !== tab.id) return;
+  if (activeDocumentTab()?.id !== tab.id) return;
+  if (!getModel(tab.uri)) return;
 
-  const { getEditor } = await import('./editorRegistry');
-  const editor = getEditor();
-  const model = getModel(tab.uri);
-  if (!editor || !model) return;
-  if (editor.getModel() !== model) editor.setModel(model);
+  // Prefer an editor already showing the file (active split first, possibly under a
+  // preview); never switch an editor's model. Without one, format through the model.
+  const { editorsShowing, getEditorForGroup } = await import('./editorRegistry');
+  const activeGroupEditor = getEditorForGroup(useEditorStore.getState().activeGroupId);
+  const candidates = editorsShowing(tab.uri);
+  const editor = candidates.find((candidate) => candidate === activeGroupEditor) ?? candidates[0];
 
   const workspace = useEditorStore.getState().workspace;
   if (workspace) {
@@ -71,7 +110,9 @@ async function runActiveTabSaveActions(tab: EditorTab): Promise<void> {
       console.error('Organize imports on save failed', error),
     );
   }
-  if (settings.formatOnSave) await editor.getAction('editor.action.formatDocument')?.run();
+  if (!settings.formatOnSave) return;
+  if (editor) await editor.getAction('editor.action.formatDocument')?.run();
+  else await formatModel(tab).catch((error) => console.error('Format on save failed', error));
 }
 
 export async function saveTab(tab: EditorTab): Promise<void> {
@@ -86,12 +127,7 @@ export async function saveTab(tab: EditorTab): Promise<void> {
   if (tab.uri.startsWith('untitled:')) {
     const result = await window.api.file.saveAsDialog({ content, suggestedName: tab.title });
     if (!result) throw new Error('Save cancelled');
-    const model = replaceModelUri(tab.uri, result.uri, content, result.languageId);
-    markModelSaved(model);
-    if (activeTab()?.id === tab.id) {
-      const { getEditor } = await import('./editorRegistry');
-      getEditor()?.setModel(model);
-    }
+    await replaceTabModel(tab.uri, result, content);
     invalidateGitBaseline(result.path);
     useEditorStore.getState().markSaved(tab.uri, result);
     return;
@@ -110,8 +146,25 @@ export async function saveTab(tab: EditorTab): Promise<void> {
   }
 }
 
+/**
+ * Give the tab's text a new URI (untitled or Save As) and move every split
+ * showing the old model onto the new one.
+ */
+export async function replaceTabModel(
+  oldUri: string,
+  target: { uri: string; languageId: EditorTab['languageId'] },
+  content: string,
+): Promise<void> {
+  const { editorsShowing } = await import('./editorRegistry');
+  // Collect before the old model is disposed: editors drop disposed models.
+  const editors = editorsShowing(oldUri);
+  const model = replaceModelUri(oldUri, target.uri, content, target.languageId);
+  markModelSaved(model);
+  for (const editor of editors) editor.setModel(model);
+}
+
 export async function saveActiveTab(): Promise<void> {
-  const tab = activeTab();
+  const tab = activeDocumentTab();
   if (!tab) return;
   await saveTab(tab);
 }
@@ -187,6 +240,23 @@ export async function closeTabWithPrompt(
 
   const closed = useEditorStore.getState().closeTabInGroup(tab.id, groupId);
   if (closed && !isUriOpen(closed.uri)) disposeModel(closed.uri);
+  return true;
+}
+
+/**
+ * Close a split: each of its tabs goes through closeTabWithPrompt (which asks
+ * only for files not also open elsewhere), then the split itself. False if the
+ * user cancelled; tabs closed before the cancel stay closed.
+ */
+export async function closeGroupWithPrompt(groupId: string): Promise<boolean> {
+  const group = useEditorStore.getState().groups.find((candidate) => candidate.id === groupId);
+  if (!group) return true;
+  for (const tabId of [...group.tabIds]) {
+    const tab = useEditorStore.getState().tabs.find((candidate) => candidate.id === tabId);
+    if (tab && !(await closeTabWithPrompt(tab, groupId))) return false;
+  }
+  // A group emptied by its last close is already gone; an initially empty one is not.
+  useEditorStore.getState().removeEmptyGroup(groupId);
   return true;
 }
 

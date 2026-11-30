@@ -1,6 +1,6 @@
 import * as monaco from '@codingame/monaco-vscode-editor-api';
 import { useEditorStore } from '../store/useEditorStore';
-import { getEditor, getEditorGroupId, getEditorForGroup } from './editorRegistry';
+import { getActiveCodeEditor, getEditorGroupId, getEditorForGroup } from './editorRegistry';
 
 interface Location {
   uri: string;
@@ -78,7 +78,7 @@ function reveal(location: Location): void {
   state.setActive(tab.id, location.groupId);
 
   window.setTimeout(() => {
-    const editor = location.groupId ? getEditorForGroup(location.groupId) ?? getEditor() : getEditor();
+    const editor = (location.groupId ? getEditorForGroup(location.groupId) : undefined) ?? getActiveCodeEditor();
     if (!editor || editor.getModel()?.uri.toString() !== location.uri) {
       navigating = false;
       return;

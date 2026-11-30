@@ -1,7 +1,7 @@
 import { FitAddon } from '@xterm/addon-fit';
 import { Terminal, type ITheme } from '@xterm/xterm';
 import { useEditorStore } from '../store/useEditorStore';
-import { isTerminalUri, terminalIdFromUri } from './terminalTabs';
+import { isTerminalUri, terminalIdFromUri } from './terminalUri';
 
 /**
  * Terminal sessions outlive their React view: switching tabs unmounts the view,
@@ -239,12 +239,17 @@ export function attachTerminal(uri: string, container: HTMLElement): () => void 
   }
   fitSession(session);
   startShell(session);
-  session.terminal.focus();
-
+  // Re-parenting (a tab dragged to another split, a tab switch) leaves xterm's
+  // viewport measured for the old container: re-fit and repaint once laid out.
+  const frame = requestAnimationFrame(() => {
+    fitSession(session);
+    session.terminal.refresh(0, session.terminal.rows - 1);
+  });
   const observer = new ResizeObserver(() => fitSession(session));
   observer.observe(container);
 
   return () => {
+    cancelAnimationFrame(frame);
     observer.disconnect();
     if (session.element.parentElement === container) container.removeChild(session.element);
   };
