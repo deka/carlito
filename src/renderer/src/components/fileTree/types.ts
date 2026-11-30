@@ -25,6 +25,23 @@ export function useCreateContext(): CreateContextValue {
   return useContext(CreateContext);
 }
 
+export interface RenameContextValue {
+  /** Path of the node currently being renamed inline, if any. */
+  path: string | undefined;
+  onSubmit: (node: FileTreeNode, newName: string) => void;
+  onCancel: () => void;
+}
+
+export const RenameContext = createContext<RenameContextValue>({
+  path: undefined,
+  onSubmit: () => {},
+  onCancel: () => {},
+});
+
+export function useRenameContext(): RenameContextValue {
+  return useContext(RenameContext);
+}
+
 export interface TreeContextMenu {
   x: number;
   y: number;

@@ -7,6 +7,7 @@ import { useEditorStore } from '../../store/useEditorStore';
 import { usePinnedFilesStore } from '../../store/usePinnedFilesStore';
 import type { useWorkspaceTree } from './useWorkspaceTree';
 import type { TreeClipboard, TreeContextMenu, TreeCreatePrompt } from './types';
+import { setTreeRenameHandler } from './treeRename';
 import { hasValidChildName, parentDirectory, separatorFor } from './treeUtils';
 import { relativePath, titleFromPath } from '../../commands/builtin/pathUtils';
 import { fileUriFromPath } from '../../utils/uriUtils';
@@ -27,6 +28,13 @@ export function useFileTreeOperations({
   const [clipboard, setClipboard] = useState<TreeClipboard | undefined>(undefined);
   const [createPrompt, setCreatePrompt] = useState<TreeCreatePrompt | undefined>(undefined);
   const [createName, setCreateName] = useState('');
+  const [renamePath, setRenamePath] = useState<string | undefined>(undefined);
+
+  // F2 on a focused tree row starts the same inline rename as the context menu.
+  useEffect(() => {
+    setTreeRenameHandler(setRenamePath);
+    return () => setTreeRenameHandler(undefined);
+  }, []);
 
   useEffect(() => {
     if (!createPrompt) return;
@@ -161,22 +169,27 @@ export function useFileTreeOperations({
   }
 
   function renameNode(menu: TreeContextMenu): void {
-    if (!menu.node) return;
-    const newName = window.prompt(`Rename “${menu.node.name}” to:`, menu.node.name)?.trim();
-    if (newName === undefined || newName === menu.node.name) {
-      closeContextMenu();
-      return;
-    }
+    closeContextMenu();
+    if (menu.node) setRenamePath(menu.node.path);
+  }
+
+  function cancelRename(): void {
+    setRenamePath(undefined);
+  }
+
+  function submitRename(node: FileTreeNode, rawName: string): void {
+    setRenamePath(undefined);
+    const newName = rawName.trim();
+    if (!newName || newName === node.name) return;
     if (!hasValidChildName(newName)) {
       window.alert('Please enter a valid name.');
       return;
     }
-    const parentPath = parentDirectory(menu.node.path);
+    const oldPath = node.path;
     void runFileOperation(async () => {
-      const oldPath = menu.node!.path;
       const result = await window.api.file.rename({ path: oldPath, newName });
       await updateOpenEditorsForPathChange(oldPath, result);
-      await tree.refreshDirectory(parentPath);
+      await tree.refreshDirectory(parentDirectory(oldPath));
     });
   }
 
@@ -234,6 +247,9 @@ export function useFileTreeOperations({
     pasteNode,
     deleteNode,
     renameNode,
+    renamePath,
+    submitRename,
+    cancelRename,
     canMoveNode,
     moveNode,
     copyAbsolutePath,
