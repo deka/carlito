@@ -59,6 +59,7 @@ import '@codingame/monaco-vscode-xml-default-extension';
 import '@codingame/monaco-vscode-yaml-default-extension';
 import './hcl-extension';
 import './nord-theme';
+import { registerJsonLinesFormatter } from './jsonLinesFormatter';
 import { configureWorkers } from './workers';
 
 // The default opener calls window.open(), which the main process denies for every
@@ -90,6 +91,7 @@ export function initVscodeServices(): Promise<void> {
         ...getQuickAccessServiceOverride(),
       });
       routeExternalLinksToSystemBrowser();
+      registerJsonLinesFormatter();
     } catch (error) {
       if (error instanceof Error && error.message === 'Services are already initialized') return;
       throw error;
