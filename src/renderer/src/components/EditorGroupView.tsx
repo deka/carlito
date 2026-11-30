@@ -1,6 +1,7 @@
-import { lazy, Suspense } from 'react';
-import { groupContentKind } from '../editor/groupContent';
+import { lazy, Suspense, useEffect } from 'react';
+import { groupContentKind, isSearchablePreview } from '../editor/groupContent';
 import { useIsInlinePreviewed } from '../preview/inlinePreviewStore';
+import { usePreviewFindStore } from '../preview/previewFindStore';
 import { isActiveGroup, useActiveTabInGroup, useEditorStore } from '../store/useEditorStore';
 import { loadAfterVscodeServices } from '../vscode/servicesReady';
 import { InlinePreview } from './preview/InlinePreviewOverlay';
@@ -17,6 +18,7 @@ const TerminalView = lazy(() => import('./TerminalView').then((module) => ({ def
 const MarkdownPreview = lazy(() => import('./MarkdownPreview').then((module) => ({ default: module.MarkdownPreview })));
 const ImagePreview = lazy(() => import('./preview/ImagePreview').then((module) => ({ default: module.ImagePreview })));
 const PdfPreview = lazy(() => import('./preview/PdfPreview').then((module) => ({ default: module.PdfPreview })));
+const PreviewFindBar = lazy(() => import('./preview/PreviewFindBar').then((module) => ({ default: module.PreviewFindBar })));
 
 interface Props {
   groupId: string;
@@ -34,6 +36,15 @@ export function EditorGroupView({ groupId, warmEditor }: Props) {
   const tab = useActiveTabInGroup(groupId);
   const inlinePreviewed = useIsInlinePreviewed(groupId, tab);
   const kind = groupContentKind(tab, inlinePreviewed);
+  const findOpen = usePreviewFindStore((state) => state.groupId === groupId);
+  const showFindBar = findOpen && isSearchablePreview(kind, tab);
+
+  // The find bar belongs to the document it was opened on.
+  useEffect(() => {
+    const find = usePreviewFindStore.getState();
+    if (find.groupId === groupId) find.close();
+  }, [groupId, tab?.id, kind]);
+
   function activate(): void {
     if (!isActiveGroup(groupId)) useEditorStore.getState().setActiveGroup(groupId);
   }
@@ -88,6 +99,11 @@ export function EditorGroupView({ groupId, warmEditor }: Props) {
       >
         {content()}
       </Suspense>
+      {showFindBar ? (
+        <Suspense fallback={null}>
+          <PreviewFindBar groupId={groupId} />
+        </Suspense>
+      ) : null}
     </section>
   );
 }

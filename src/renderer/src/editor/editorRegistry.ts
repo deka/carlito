@@ -6,6 +6,8 @@ import { updateGitGutter } from './gitGutter';
 
 /** One Monaco editor per editor group. The store's active group decides which one commands target. */
 const editors = new Map<string, monaco.editor.IStandaloneCodeEditor>();
+/** Read-only diff editors (git changes tabs), for find. */
+const diffEditors = new Map<string, monaco.editor.IStandaloneDiffEditor>();
 const pendingReveals = new Map<string, { uri: string; position: monaco.IPosition }>();
 
 /**
@@ -16,6 +18,27 @@ const pendingReveals = new Map<string, { uri: string; position: monaco.IPosition
 export function getActiveCodeEditor(): monaco.editor.IStandaloneCodeEditor | undefined {
   const { groupId, kind } = activeGroupContent();
   return kind === 'source' ? editors.get(groupId) : undefined;
+}
+
+/**
+ * The editor Ctrl+F / F3 act on: the active source editor, or in a changes tab
+ * the side of the diff that has focus (the modified side by default).
+ */
+export function getActiveFindEditor(): monaco.editor.ICodeEditor | undefined {
+  const { groupId, kind } = activeGroupContent();
+  if (kind !== 'diff') return getActiveCodeEditor();
+  const diffEditor = diffEditors.get(groupId);
+  if (!diffEditor) return undefined;
+  const original = diffEditor.getOriginalEditor();
+  return original.hasTextFocus() ? original : diffEditor.getModifiedEditor();
+}
+
+/** The owner disposes the diff editor; the registry only forgets it. */
+export function registerDiffEditor(groupId: string, editor: monaco.editor.IStandaloneDiffEditor): () => void {
+  diffEditors.set(groupId, editor);
+  return () => {
+    if (diffEditors.get(groupId) === editor) diffEditors.delete(groupId);
+  };
 }
 
 /** Editors currently attached to the model of `uri` (several splits can show one file). */

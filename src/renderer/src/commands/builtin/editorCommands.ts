@@ -1,8 +1,10 @@
-import { getActiveCodeEditor, setEditorsWordWrap } from '../../editor/editorRegistry';
+import { getActiveCodeEditor, getActiveFindEditor, setEditorsWordWrap } from '../../editor/editorRegistry';
 import { softWrapEnabled } from '../../editor/editorOptions';
+import { activeGroupContent, isSearchablePreview } from '../../editor/groupContent';
 import { navigateBack, navigateForward } from '../../editor/navigationHistory';
 import { ensureLanguageClient } from '../../lsp/LanguageClientService';
 import { canToggleInlinePreview, useInlinePreviewStore } from '../../preview/inlinePreviewStore';
+import { usePreviewFindStore } from '../../preview/previewFindStore';
 import { isMarkdownTab, markdownPreviewUri } from '../../markdown/previewTabs';
 import { activeTab, useEditorStore } from '../../store/useEditorStore';
 import { useSettingsStore } from '../../store/useSettingsStore';
@@ -74,6 +76,42 @@ async function runEditorAction(actionId: string): Promise<void> {
   await editor.getAction(actionId)?.run();
 }
 
+async function runFindAction(actionId: string): Promise<void> {
+  const editor = getActiveFindEditor();
+  if (!editor) return;
+  editor.focus();
+  await editor.getAction(actionId)?.run();
+}
+
+/** Rendered Markdown of a group, absent while the preview has nothing to show (source closed, render error). */
+function hasRenderedMarkdown(groupId: string): boolean {
+  return Boolean(
+    document.querySelector(`.editor-group[data-group-id="${CSS.escape(groupId)}"] .markdown-preview-content`),
+  );
+}
+
+/** Ctrl+F: Monaco's find widget on source and diffs, the preview find bar on rendered Markdown. */
+async function find(): Promise<void> {
+  const { groupId, tab, kind } = activeGroupContent();
+  if (isSearchablePreview(kind, tab)) {
+    if (hasRenderedMarkdown(groupId)) usePreviewFindStore.getState().open(groupId);
+    return;
+  }
+  await runFindAction('actions.find');
+}
+
+/** F3 / Shift+F3: step through the open preview find bar, or Monaco's matches. */
+async function findAdjacent(direction: 1 | -1): Promise<void> {
+  const { groupId, tab, kind } = activeGroupContent();
+  const previewFind = usePreviewFindStore.getState();
+  if (isSearchablePreview(kind, tab)) {
+    if (previewFind.groupId === groupId) previewFind.next(direction);
+    else if (hasRenderedMarkdown(groupId)) previewFind.open(groupId);
+    return;
+  }
+  await runFindAction(direction === 1 ? 'editor.action.nextMatchFindAction' : 'editor.action.previousMatchFindAction');
+}
+
 export function registerEditorCommands(): void {
   // LSP-backed commands – each delegates to withActiveEditorLsp
   const lspCommands: { id: string; title: string; keybinding?: string }[] = [
@@ -96,28 +134,25 @@ export function registerEditorCommands(): void {
     registerCommand({ ...cmd, run: () => withActiveEditorLsp(cmd.id) });
   }
 
-  // Plain editor-action commands – each delegates to runEditorAction
-  const editorActionCommands: { id: string; title: string; keybinding?: string }[] = [
-    { id: 'actions.find', title: 'Find', keybinding: 'Ctrl+F' },
-    {
-      id: 'editor.action.startFindReplaceAction',
-      title: 'Replace',
-      keybinding: 'Ctrl+H',
-    },
-    {
-      id: 'editor.action.nextMatchFindAction',
-      title: 'Find Next',
-      keybinding: 'F3',
-    },
-    {
-      id: 'editor.action.previousMatchFindAction',
-      title: 'Find Previous',
-      keybinding: 'Shift+F3',
-    },
-  ];
-  for (const cmd of editorActionCommands) {
-    registerCommand({ ...cmd, run: () => runEditorAction(cmd.id) });
-  }
+  registerCommand({ id: 'actions.find', title: 'Find', keybinding: 'Ctrl+F', run: find });
+  registerCommand({
+    id: 'editor.action.startFindReplaceAction',
+    title: 'Replace',
+    keybinding: 'Ctrl+H',
+    run: () => runEditorAction('editor.action.startFindReplaceAction'),
+  });
+  registerCommand({
+    id: 'editor.action.nextMatchFindAction',
+    title: 'Find Next',
+    keybinding: 'F3',
+    run: () => findAdjacent(1),
+  });
+  registerCommand({
+    id: 'editor.action.previousMatchFindAction',
+    title: 'Find Previous',
+    keybinding: 'Shift+F3',
+    run: () => findAdjacent(-1),
+  });
 
   registerCommand({
     id: 'editor.toggleSoftWrap',

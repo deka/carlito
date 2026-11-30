@@ -155,6 +155,8 @@ export function MarkdownPreview({ groupId, onShowSource }: Props) {
       ) : (
         <div
           className="markdown-preview-content"
+          // Focusable so closing the find bar can hand focus back (and arrow keys scroll).
+          tabIndex={-1}
           dangerouslySetInnerHTML={{ __html: html }}
           onClick={(event) => {
             // <area> (image maps) is a hyperlink too; let none navigate the window.

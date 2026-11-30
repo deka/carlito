@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import * as monaco from '@codingame/monaco-vscode-editor-api';
 import { ensureVscodeServices } from '../vscode/servicesReady';
 import { editorOptions } from './editorOptions';
+import { registerDiffEditor } from './editorRegistry';
 import { getModel } from './models';
 import { pathFromGitDiffUri } from '../git/diffTabs';
 import { titleFromPath } from '../commands/builtin/pathUtils';
@@ -24,6 +25,7 @@ export function GitDiffEditor({ groupId }: Props) {
   useEffect(() => {
     if (!containerRef.current || diffEditorRef.current) return;
     let disposed = false;
+    let unregister: (() => void) | undefined;
     void ensureVscodeServices()
       .then(() => {
         if (disposed || !containerRef.current || diffEditorRef.current) return;
@@ -34,6 +36,7 @@ export function GitDiffEditor({ groupId }: Props) {
           renderSideBySide: true,
         });
         diffEditorRef.current = editor;
+        unregister = registerDiffEditor(groupId, editor);
         setEditorReady((version) => version + 1);
         resizeObserverRef.current = new ResizeObserver(() => editor.layout());
         resizeObserverRef.current.observe(containerRef.current);
@@ -42,6 +45,7 @@ export function GitDiffEditor({ groupId }: Props) {
       .catch((loadError) => setError(loadError instanceof Error ? loadError.message : 'Failed to load diff editor'));
     return () => {
       disposed = true;
+      unregister?.();
       resizeObserverRef.current?.disconnect();
       resizeObserverRef.current = null;
       const model = diffEditorRef.current?.getModel();

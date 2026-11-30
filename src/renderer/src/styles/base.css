@@ -360,6 +360,7 @@ button:focus-visible,
 .workbench.split-vertical { flex-direction: row; }
 .workbench.split-horizontal { flex-direction: column; }
 .editor-group {
+  position: relative;
   display: grid;
   grid-template-rows: 40px minmax(0, 1fr);
   flex: 1 1 0;
