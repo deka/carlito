@@ -1,3 +1,4 @@
+import { renameFocusedTreeNode } from '../../components/fileTree/treeRename';
 import { getActiveCodeEditor, getActiveFindEditor, setEditorsWordWrap } from '../../editor/editorRegistry';
 import { softWrapEnabled } from '../../editor/editorOptions';
 import { activeGroupContent, isSearchablePreview } from '../../editor/groupContent';
@@ -131,7 +132,14 @@ export function registerEditorCommands(): void {
     { id: 'editor.action.goToTypeDefinition', title: 'Go to Type Definition' },
   ];
   for (const cmd of lspCommands) {
-    registerCommand({ ...cmd, run: () => withActiveEditorLsp(cmd.id) });
+    registerCommand({
+      ...cmd,
+      run: async () => {
+        // F2 in the Explorer renames the focused file, not the symbol under the cursor.
+        if (cmd.id === 'editor.action.rename' && renameFocusedTreeNode()) return;
+        await withActiveEditorLsp(cmd.id);
+      },
+    });
   }
 
   registerCommand({ id: 'actions.find', title: 'Find', keybinding: 'Ctrl+F', run: find });

@@ -5,7 +5,7 @@ import { isPinned } from '../store/usePinnedFilesStore';
 import { InlineCreateRow } from './fileTree/InlineCreateRow';
 import { PinnedFiles } from './fileTree/PinnedFiles';
 import { TreeNode } from './fileTree/TreeNode';
-import { CreateContext, TreeDragContext } from './fileTree/types';
+import { CreateContext, RenameContext, TreeDragContext } from './fileTree/types';
 import type { TreeContextMenu } from './fileTree/types';
 import { useActiveTabPath } from './fileTree/useActiveTabPath';
 import { useFileTreeOperations } from './fileTree/useFileTreeOperations';
@@ -52,6 +52,12 @@ export function FileTree() {
     onCancel: operations.cancelCreate,
   };
 
+  const renameContextValue = {
+    path: operations.renamePath,
+    onSubmit: operations.submitRename,
+    onCancel: operations.cancelRename,
+  };
+
   return (
     <aside className="file-tree">
       <div className="file-tree-header">
@@ -86,6 +92,7 @@ export function FileTree() {
         ) : (
           <TreeDragContext.Provider value={dragAndDrop}>
           <CreateContext.Provider value={createContextValue}>
+          <RenameContext.Provider value={renameContextValue}>
             <ul>
               {workspace && operations.createPrompt?.parentPath === workspace.rootPath ? (
                 <InlineCreateRow
@@ -111,6 +118,7 @@ export function FileTree() {
                 />
               ))}
             </ul>
+          </RenameContext.Provider>
           </CreateContext.Provider>
           </TreeDragContext.Provider>
         )}

@@ -32,10 +32,66 @@ interface DiffOp {
 }
 
 /**
- * Compute the shortest-edit-script between `a` and `b` using Myers' algorithm.
- * Returns a list of DiffOp entries covering the whole files.
+ * Above this many edited lines (once the common prefix and suffix are set
+ * aside) the exact diff is not worth its cost: the search keeps a trace whose
+ * size grows with the square of the edit distance, which reached gigabytes on
+ * a largely rewritten file. The changed region is then reported as one block.
+ */
+const maxEditDistance = 2000;
+
+/**
+ * Line diff between `a` and `b`: the shortest edit script (Myers) when the
+ * files are close enough, a single coarse block otherwise. Returns a list of
+ * DiffOp entries covering the whole files.
  */
 function myersDiff(a: string[], b: string[]): DiffOp[] {
+  const shortest = Math.min(a.length, b.length);
+  let prefix = 0;
+  while (prefix < shortest && a[prefix] === b[prefix]) prefix++;
+  let suffix = 0;
+  while (suffix < shortest - prefix && a[a.length - 1 - suffix] === b[b.length - 1 - suffix]) suffix++;
+
+  const middleA = a.slice(prefix, a.length - suffix);
+  const middleB = b.slice(prefix, b.length - suffix);
+  const middle = shortestEditScript(middleA, middleB) ?? coarseDiff(middleA.length, middleB.length);
+
+  const ops: DiffOp[] = [];
+  if (prefix > 0) {
+    ops.push({ kind: 'equal', baseStart: 0, baseEnd: prefix - 1, currentStart: 0, currentEnd: prefix - 1 });
+  }
+  for (const op of middle) {
+    ops.push({
+      kind: op.kind,
+      baseStart: op.baseStart + prefix,
+      baseEnd: op.baseEnd + prefix,
+      currentStart: op.currentStart + prefix,
+      currentEnd: op.currentEnd + prefix,
+    });
+  }
+  if (suffix > 0) {
+    ops.push({
+      kind: 'equal',
+      baseStart: a.length - suffix,
+      baseEnd: a.length - 1,
+      currentStart: b.length - suffix,
+      currentEnd: b.length - 1,
+    });
+  }
+  return ops;
+}
+
+/** The whole range as one change, for files too different to diff exactly. */
+function coarseDiff(baseCount: number, currentCount: number): DiffOp[] {
+  if (baseCount === 0 && currentCount === 0) return [];
+  const kind = baseCount === 0 ? 'insert' : currentCount === 0 ? 'delete' : 'replace';
+  return [{ kind, baseStart: 0, baseEnd: baseCount - 1, currentStart: 0, currentEnd: currentCount - 1 }];
+}
+
+/**
+ * Myers' shortest edit script, or null when it needs more than
+ * `maxEditDistance` edits.
+ */
+function shortestEditScript(a: string[], b: string[]): DiffOp[] | null {
   const N = a.length;
   const M = b.length;
   const MAX = N + M;
@@ -47,12 +103,18 @@ function myersDiff(a: string[], b: string[]): DiffOp[] {
   const offset = MAX;
   const V = new Int32Array(2 * MAX + 2);
 
-  // trace[d] = snapshot of V after d edits
-  const trace: Int32Array[] = [];
+  // trace[d] = snapshot of V before step d. Step d only reads diagonals
+  // -d-1..d+1, so each snapshot keeps that window instead of the whole array.
+  const trace: Array<{ values: Int32Array; start: number }> = [];
+  const snapshot = (): void => {
+    const radius = trace.length + 1;
+    const start = Math.max(0, offset - radius);
+    trace.push({ values: V.slice(start, Math.min(V.length, offset + radius + 1)), start });
+  };
 
   outer: for (let d = 0; d <= MAX; d++) {
-    const snap = new Int32Array(V);
-    trace.push(snap);
+    if (d > maxEditDistance) return null;
+    snapshot();
 
     for (let k = -d; k <= d; k += 2) {
       let x: number;
@@ -68,10 +130,7 @@ function myersDiff(a: string[], b: string[]): DiffOp[] {
         y++;
       }
       V[k + offset] = x;
-      if (x >= N && y >= M) {
-        trace.push(new Int32Array(V));
-        break outer;
-      }
+      if (x >= N && y >= M) break outer;
     }
   }
 
@@ -81,17 +140,18 @@ function myersDiff(a: string[], b: string[]): DiffOp[] {
   let y = M;
 
   for (let d = trace.length - 1; d >= 0; d--) {
-    const v = trace[d];
+    const { values: v, start } = trace[d];
+    const at = offset - start;
     const k = x - y;
 
     let prevK: number;
-    if (k === -d || (k !== d && v[k - 1 + offset] < v[k + 1 + offset])) {
+    if (k === -d || (k !== d && v[k - 1 + at] < v[k + 1 + at])) {
       prevK = k + 1;
     } else {
       prevK = k - 1;
     }
 
-    const prevX = v[prevK + offset];
+    const prevX = v[prevK + at];
     const prevY = prevX - prevK;
 
     // snake (equal) from (prevX,prevY) diagonally to where the edit started
