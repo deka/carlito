@@ -1,6 +1,5 @@
-import { getEditor, setEditorsWordWrap } from '../../editor/editorRegistry';
+import { getActiveCodeEditor, setEditorsWordWrap } from '../../editor/editorRegistry';
 import { softWrapEnabled } from '../../editor/editorOptions';
-import { getModel } from '../../editor/models';
 import { navigateBack, navigateForward } from '../../editor/navigationHistory';
 import { ensureLanguageClient } from '../../lsp/LanguageClientService';
 import { canToggleInlinePreview, useInlinePreviewStore } from '../../preview/inlinePreviewStore';
@@ -12,7 +11,7 @@ import { rootFor, titleFromPath } from './pathUtils';
 
 async function withActiveEditorLsp(actionId: string): Promise<void> {
   const tab = activeTab();
-  const editor = getEditor();
+  const editor = getActiveCodeEditor();
   if (!tab || !editor) return;
 
   const workspace = useEditorStore.getState().workspace ?? rootFor(tab.path);
@@ -20,8 +19,6 @@ async function withActiveEditorLsp(actionId: string): Promise<void> {
     console.error(error),
   );
 
-  const model = getModel(tab.uri);
-  if (model && editor.getModel() !== model) editor.setModel(model);
   editor.focus();
   await editor.getAction(actionId)?.run();
 }
@@ -47,18 +44,19 @@ function openMarkdownPreviewToSide(): void {
   const store = useEditorStore.getState();
   const sourceGroupId = store.activeGroupId;
   const sideGroup = store.groups.find((group) => group.id !== sourceGroupId);
-  if (sideGroup) {
-    store.setActiveGroup(sideGroup.id);
-  } else {
-    store.splitActive('vertical');
-  }
-
-  useEditorStore.getState().openFile({
+  const preview = {
     uri: markdownPreviewUri(tab.uri),
     path: tab.path,
-    languageId: 'markdown',
+    languageId: 'markdown' as const,
     title: `Preview ${titleFromPath(tab.path)}`,
-  });
+  };
+  if (sideGroup) {
+    store.setActiveGroup(sideGroup.id);
+    useEditorStore.getState().openFile(preview);
+  } else {
+    // A new side group holding only the preview, not a copy of the source tab.
+    store.openInNewGroup(preview, 'vertical');
+  }
 }
 
 function toggleInlinePreview(): void {
@@ -70,7 +68,7 @@ function toggleInlinePreview(): void {
 }
 
 async function runEditorAction(actionId: string): Promise<void> {
-  const editor = getEditor();
+  const editor = getActiveCodeEditor();
   if (!editor) return;
   editor.focus();
   await editor.getAction(actionId)?.run();
@@ -154,6 +152,6 @@ export function registerEditorCommands(): void {
     id: 'editor.action.triggerSuggest',
     title: 'Trigger Suggestions',
     keybinding: 'Ctrl+Space',
-    run: () => getEditor()?.trigger('keyboard', 'editor.action.triggerSuggest', {}),
+    run: () => getActiveCodeEditor()?.trigger('keyboard', 'editor.action.triggerSuggest', {}),
   });
 }

@@ -1,13 +1,12 @@
 import { isBinaryPreviewPath } from '@shared/image-types';
-import { getEditor } from '../../editor/editorRegistry';
 import { getModel, getOrCreateModel } from '../../editor/models';
-import { closeTabWithPrompt, saveActiveTab, saveAllTabs } from '../../editor/saveActions';
+import { activeDocumentTab, closeTabWithPrompt, replaceTabModel, saveActiveTab, saveAllTabs } from '../../editor/saveActions';
 import { ensureLanguageClient } from '../../lsp/LanguageClientService';
 import { activeTab, useEditorStore } from '../../store/useEditorStore';
 import { usePinnedFilesStore } from '../../store/usePinnedFilesStore';
 import { registerCommand } from '../registry';
 import { relativePath, rootFor, titleFromPath } from './pathUtils';
-import { isTerminalUri } from '../../terminal/terminalTabs';
+import { isTerminalUri } from '../../terminal/terminalUri';
 import { flushRichEdits } from '../../markdown/pendingRichEdits';
 
 function nextUntitledTitle(): string {
@@ -49,7 +48,7 @@ async function saveFile(): Promise<void> {
 }
 
 async function saveAs(): Promise<void> {
-  const tab = activeTab();
+  const tab = activeDocumentTab();
   if (!tab || isTerminalUri(tab.uri)) return;
   flushRichEdits(tab.uri);
   const model = getModel(tab.uri);
@@ -58,10 +57,7 @@ async function saveAs(): Promise<void> {
   const content = model?.getValue() ?? '';
   const result = await window.api.file.saveAsDialog({ content, suggestedName: tab.title });
   if (!result) return;
-  const { markModelSaved, replaceModelUri } = await import('../../editor/models');
-  const nextModel = replaceModelUri(tab.uri, result.uri, content, result.languageId);
-  markModelSaved(nextModel);
-  getEditor()?.setModel(nextModel);
+  await replaceTabModel(tab.uri, result, content);
   useEditorStore.getState().markSaved(tab.uri, result);
 }
 

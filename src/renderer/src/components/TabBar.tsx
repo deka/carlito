@@ -1,5 +1,6 @@
 import { type DragEvent, type MouseEvent, useState } from 'react';
 import { disposeModel } from '../editor/models';
+import { splitEditor } from '../editor/splitEditor';
 import type { EditorTab } from '../store/useEditorStore';
 import { isUriOpen, useEditorStore } from '../store/useEditorStore';
 import { useContextMenuDismiss } from '../hooks/useContextMenuDismiss';
@@ -47,8 +48,6 @@ export function TabBar({ groupId }: Props) {
     setActive,
     setActiveGroup,
     moveTabToGroup,
-    splitActive,
-    closeGroup,
     workspace,
   } = useEditorStore();
   const [contextMenu, setContextMenu] = useState<TabContextMenuState | undefined>(undefined);
@@ -239,7 +238,7 @@ export function TabBar({ groupId }: Props) {
           aria-label="Split Editor Right"
           onClick={() => {
             setActiveGroup(groupId);
-            splitActive('vertical');
+            splitEditor('vertical');
           }}
         >
           <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -249,7 +248,19 @@ export function TabBar({ groupId }: Props) {
         </button>
       ) : null}
       {groups.length > 1 ? (
-        <button className="group-close" title="Close split" onClick={() => closeGroup(groupId)}>
+        <button
+          className="group-close"
+          title="Close split"
+          onClick={() => {
+            void import('../editor/saveActions')
+              .then(({ closeGroupWithPrompt }) => closeGroupWithPrompt(groupId))
+              .catch((error: unknown) => {
+                // A failure midway leaves the split partly closed: say so.
+                console.error(error);
+                window.alert(`Could not close the split: ${error instanceof Error ? error.message : String(error)}`);
+              });
+          }}
+        >
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m5 5 6 6M11 5l-6 6" /></svg>
         </button>
       ) : null}

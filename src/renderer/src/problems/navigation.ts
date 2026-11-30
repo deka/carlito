@@ -2,7 +2,7 @@ import { openFileByPath } from '../editor/openFileByPath';
 import { type ProblemItem, useProblemsStore } from '../store/useProblemsStore';
 
 export async function openProblem(problem: ProblemItem): Promise<void> {
-  const [{ getEditor, revealPosition, setPendingReveal }, { useEditorStore }] = await Promise.all([
+  const [{ getEditorForGroup, revealPosition, setPendingReveal }, { useEditorStore }] = await Promise.all([
     import('../editor/editorRegistry'),
     import('../store/useEditorStore'),
   ]);
@@ -10,7 +10,7 @@ export async function openProblem(problem: ProblemItem): Promise<void> {
   setPendingReveal(useEditorStore.getState().activeGroupId, problem.uri, position);
   await openFileByPath(problem.path, problem.uri);
   requestAnimationFrame(() => {
-    const editor = getEditor();
+    const editor = getEditorForGroup(useEditorStore.getState().activeGroupId);
     if (editor?.getModel()?.uri.toString() === problem.uri) {
       revealPosition(editor, position);
     }
@@ -20,8 +20,8 @@ export async function openProblem(problem: ProblemItem): Promise<void> {
 export async function navigateProblem(direction: 'next' | 'previous'): Promise<void> {
   const problems = useProblemsStore.getState().problems;
   if (problems.length === 0) return;
-  const { getEditor } = await import('../editor/editorRegistry');
-  const editor = getEditor();
+  const { getActiveCodeEditor } = await import('../editor/editorRegistry');
+  const editor = getActiveCodeEditor();
   const uri = editor?.getModel()?.uri.toString();
   const position = editor?.getPosition();
   let nextIndex = direction === 'next' ? 0 : problems.length - 1;

@@ -49,3 +49,7 @@ export function canToggleInlinePreview(tab: EditorTab | undefined): tab is Edito
 export function useIsInlinePreviewed(groupId: string, tab: EditorTab | undefined): boolean {
   return useInlinePreviewStore((state) => isPreviewed(state.modes, groupId, tab));
 }
+
+export function isInlinePreviewActive(groupId: string, tab: EditorTab | undefined): boolean {
+  return isPreviewed(useInlinePreviewStore.getState().modes, groupId, tab);
+}

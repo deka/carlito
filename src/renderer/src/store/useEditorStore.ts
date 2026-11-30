@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { languageIdFromPath, type LanguageId } from '@shared/language-registry';
 import { titleFromPath } from '../commands/builtin/pathUtils';
+import { isTerminalUri } from '../terminal/terminalUri';
 import { fileUriFromPath } from '../utils/uriUtils';
 
 export interface EditorTab {
@@ -25,6 +26,9 @@ export interface RecentFile {
   title: string;
 }
 
+/** A tab to open: the store assigns its id. */
+export type OpenTabRequest = Omit<EditorTab, 'id' | 'dirty'>;
+
 interface WorkspaceState {
   rootUri: string;
   rootPath: string;
@@ -40,7 +44,12 @@ interface EditorState {
   workspace: WorkspaceState | null;
   recentFiles: RecentFile[];
   setWorkspace: (workspace: WorkspaceState) => void;
-  openFile: (tab: Omit<EditorTab, 'id' | 'dirty'>) => void;
+  openFile: (tab: OpenTabRequest) => void;
+  /**
+   * Open a tab in a new group, in one step so no empty group ever exists in
+   * between. A terminal that is already shown is focused where it is instead.
+   */
+  openInNewGroup: (tab: OpenTabRequest, direction: 'vertical' | 'horizontal') => void;
   /** Close a tab globally, removing it from every editor group. */
   closeTab: (id: string) => EditorTab | undefined;
   /** Close only the tab representation in one group. The tab is removed when its last representation closes. */
@@ -48,8 +57,15 @@ interface EditorState {
   setActive: (id: string, groupId?: string) => void;
   setActiveGroup: (id: string) => void;
   moveTabToGroup: (tabId: string, sourceGroupId: string, targetGroupId: string, targetIndex: number) => void;
+  /**
+   * Move the active tab into a new group and make that group active. A group's
+   * only tab is shown on both sides instead, so no side is left empty. Only the
+   * direction is recorded for an empty group or a lone terminal tab
+   * (`splitEditor` opens a new terminal instead).
+   */
   splitActive: (direction: 'vertical' | 'horizontal') => void;
-  closeGroup: (id: string) => void;
+  /** Remove an empty group. Groups with tabs close through `closeGroupWithPrompt`. */
+  removeEmptyGroup: (id: string) => void;
   setDirty: (uri: string, dirty: boolean) => void;
   /** Record the language Monaco actually picked for a file (it may refine a `plaintext` guess). */
   setTabLanguage: (uri: string, languageId: LanguageId) => void;
@@ -86,7 +102,7 @@ function storeRecentFiles(files: RecentFile[]): void {
 
 function updateRecentFiles(files: RecentFile[], file: RecentFile): RecentFile[] {
   // Terminal tabs are not files: never list them as recent.
-  if (file.uri.startsWith('terminal:')) return files;
+  if (isTerminalUri(file.uri)) return files;
   const next = [file, ...files.filter((candidate) => candidate.uri !== file.uri)].slice(0, maxRecentFiles);
   storeRecentFiles(next);
   return next;
@@ -111,6 +127,64 @@ function renamedPath(path: string, oldPath: string, newPath: string): string | u
   return `${newPath}${path.slice(oldPath.length)}`;
 }
 
+/**
+ * Drop groups left without tabs, always keeping at least one: the group
+ * `keepId` if every group is empty.
+ */
+function pruneEmptyGroups(groups: EditorGroup[], keepId: string): EditorGroup[] {
+  if (groups.length <= 1) return groups;
+  const nonEmpty = groups.filter((group) => group.tabIds.length > 0);
+  if (nonEmpty.length > 0) return nonEmpty;
+  return [groups.find((group) => group.id === keepId) ?? groups[0]!];
+}
+
+/** The group already showing a terminal tab: its single xterm cannot be shown twice. */
+function terminalOwner(state: EditorState, tab: EditorTab | undefined): EditorGroup | undefined {
+  if (!tab || !isTerminalUri(tab.uri)) return undefined;
+  return state.groups.find((group) => group.tabIds.includes(tab.id));
+}
+
+/** Open `tab` in the active group of `state` (or focus the terminal's own group). */
+function openTab(state: EditorState, tab: OpenTabRequest): Partial<EditorState> {
+  const existing = state.tabs.find((candidate) => candidate.uri === tab.uri);
+  const owner = terminalOwner(state, existing);
+  if (existing && owner) {
+    const groups = state.groups.map((group) =>
+      group.id === owner.id ? { ...group, activeTabId: existing.id } : group,
+    );
+    return { groups, activeGroupId: owner.id, activeTabId: existing.id };
+  }
+  const activeGroupId = state.activeGroupId;
+  if (existing) {
+    const groups = state.groups.map((group) =>
+      group.id === activeGroupId && !group.tabIds.includes(existing.id)
+        ? { ...group, tabIds: [...group.tabIds, existing.id], activeTabId: existing.id }
+        : group.id === activeGroupId
+          ? { ...group, activeTabId: existing.id }
+          : group,
+    );
+    return {
+      groups,
+      activeTabId: existing.id,
+      recentFiles: updateRecentFiles(state.recentFiles, existing),
+    };
+  }
+
+  const id = crypto.randomUUID();
+  const groups = state.groups.map((group) =>
+    group.id === activeGroupId
+      ? { ...group, tabIds: [...group.tabIds, id], activeTabId: id }
+      : group,
+  );
+  const nextTab = { ...tab, id, dirty: false };
+  return {
+    tabs: [...state.tabs, nextTab],
+    groups,
+    activeTabId: id,
+    recentFiles: updateRecentFiles(state.recentFiles, nextTab),
+  };
+}
+
 function currentActiveTabId(groups: EditorGroup[], activeGroupId: string): string | null {
   return groups.find((group) => group.id === activeGroupId)?.activeTabId ?? null;
 }
@@ -124,38 +198,14 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   workspace: null,
   recentFiles: loadRecentFiles(),
   setWorkspace: (workspace) => set({ workspace }),
-  openFile: (tab) =>
+  openFile: (tab) => set((state) => openTab(state, tab)),
+  openInNewGroup: (tab, direction) =>
     set((state) => {
       const existing = state.tabs.find((candidate) => candidate.uri === tab.uri);
-      const activeGroupId = state.activeGroupId;
-      if (existing) {
-        const groups = state.groups.map((group) =>
-          group.id === activeGroupId && !group.tabIds.includes(existing.id)
-            ? { ...group, tabIds: [...group.tabIds, existing.id], activeTabId: existing.id }
-            : group.id === activeGroupId
-              ? { ...group, activeTabId: existing.id }
-              : group,
-        );
-        return {
-          groups,
-          activeTabId: existing.id,
-          recentFiles: updateRecentFiles(state.recentFiles, existing),
-        };
-      }
-
-      const id = crypto.randomUUID();
-      const groups = state.groups.map((group) =>
-        group.id === activeGroupId
-          ? { ...group, tabIds: [...group.tabIds, id], activeTabId: id }
-          : group,
-      );
-      const nextTab = { ...tab, id, dirty: false };
-      return {
-        tabs: [...state.tabs, nextTab],
-        groups,
-        activeTabId: id,
-        recentFiles: updateRecentFiles(state.recentFiles, nextTab),
-      };
+      if (terminalOwner(state, existing)) return openTab(state, tab);
+      const group: EditorGroup = { id: crypto.randomUUID(), tabIds: [], activeTabId: null };
+      const withGroup = { ...state, groups: [...state.groups, group], activeGroupId: group.id };
+      return { ...openTab(withGroup, tab), activeGroupId: group.id, splitDirection: direction };
     }),
   closeTab: (id) => {
     const tab = get().tabs.find((candidate) => candidate.id === id);
@@ -165,7 +215,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         const activeTabId = group.activeTabId === id ? (tabIds.at(-1) ?? null) : group.activeTabId;
         return { ...group, tabIds, activeTabId };
       });
-      groups = groups.length > 1 ? groups.filter((group) => group.tabIds.length > 0) : groups;
+      groups = pruneEmptyGroups(groups, state.activeGroupId);
       const activeGroupId = groups.some((group) => group.id === state.activeGroupId)
         ? state.activeGroupId
         : (groups.at(-1)?.id ?? initialGroupId);
@@ -190,7 +240,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         const activeTabId = group.activeTabId === id ? (tabIds.at(-1) ?? null) : group.activeTabId;
         return { ...group, tabIds, activeTabId };
       });
-      groups = groups.length > 1 ? groups.filter((group) => group.tabIds.length > 0) : groups;
+      groups = pruneEmptyGroups(groups, state.activeGroupId);
       const tabIsStillOpen = groups.some((group) => group.tabIds.includes(id));
       if (!tabIsStillOpen) removedTab = state.tabs.find((candidate) => candidate.id === id);
       const activeGroupId = groups.some((group) => group.id === state.activeGroupId)
@@ -261,18 +311,30 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     set((state) => {
       const source = state.groups.find((group) => group.id === state.activeGroupId);
       const activeTabId = source?.activeTabId;
-      if (!activeTabId) return { splitDirection: direction };
+      const activeTab = state.tabs.find((tab) => tab.id === activeTabId);
+      if (!source || !activeTabId || !activeTab) return { splitDirection: direction };
       const group: EditorGroup = { id: crypto.randomUUID(), tabIds: [activeTabId], activeTabId };
-      return {
-        groups: [...state.groups, group],
-        activeGroupId: group.id,
-        activeTabId,
-        splitDirection: direction,
-      };
+      const moved = { activeGroupId: group.id, activeTabId, splitDirection: direction };
+
+      const remainingTabIds = source.tabIds.filter((id) => id !== activeTabId);
+      if (remainingTabIds.length === 0) {
+        // The only tab is shown on both sides, so the split leaves no empty group.
+        // A terminal cannot be: two views would fight over one xterm.
+        if (isTerminalUri(activeTab.uri)) return { splitDirection: direction };
+        return { ...moved, groups: [...state.groups, group] };
+      }
+      const index = source.tabIds.indexOf(activeTabId);
+      const sourceActiveTabId = remainingTabIds[Math.min(index, remainingTabIds.length - 1)]!;
+      const groups = state.groups.map((candidate) =>
+        candidate.id === source.id
+          ? { ...candidate, tabIds: remainingTabIds, activeTabId: sourceActiveTabId }
+          : candidate,
+      );
+      return { ...moved, groups: [...groups, group] };
     }),
-  closeGroup: (id) =>
+  removeEmptyGroup: (id) =>
     set((state) => {
-      if (state.groups.length <= 1) return {};
+      if (state.groups.length <= 1 || state.groups.find((group) => group.id === id)?.tabIds.length !== 0) return {};
       const groups = state.groups.filter((group) => group.id !== id);
       const activeGroupId = state.activeGroupId === id ? groups[0]!.id : state.activeGroupId;
       return { groups, activeGroupId, activeTabId: currentActiveTabId(groups, activeGroupId) };
@@ -343,6 +405,11 @@ export function isUriOpen(uri: string): boolean {
   const { tabs, groups } = useEditorStore.getState();
   const tabIds = new Set(tabs.filter((tab) => tab.uri === uri).map((tab) => tab.id));
   return groups.some((group) => group.tabIds.some((tabId) => tabIds.has(tabId)));
+}
+
+/** Non-reactive: whether `groupId` is the group keyboard commands and focus belong to. */
+export function isActiveGroup(groupId: string): boolean {
+  return useEditorStore.getState().activeGroupId === groupId;
 }
 
 export function activeTab(): EditorTab | undefined {

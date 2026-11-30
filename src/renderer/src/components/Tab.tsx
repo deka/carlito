@@ -31,7 +31,8 @@ export function Tab({
     <div
       className={`tab ${active ? 'active' : ''} ${tab.dirty ? 'dirty' : ''} ${dragging ? 'dragging' : ''} ${dropPosition ? `drop-${dropPosition}` : ''}`}
       onContextMenu={onContextMenu}
-      // Middle click closes the tab. Keep the editor focused (mousedown) and cancel
+      // Middle click closes the tab (its split becomes active, like any press in
+      // it). Keep the editor focused (mousedown) and cancel
       // the Linux primary-selection paste Chromium runs on mouseup: it would land in
       // the focused editor and really modify the file being closed.
       onMouseDown={(event) => {

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import * as monaco from '@codingame/monaco-vscode-editor-api';
-import { activeTabInGroup, useEditorStore } from '../store/useEditorStore';
+import { activeTabInGroup, isActiveGroup, useEditorStore } from '../store/useEditorStore';
 import { updateGitGutter } from './gitGutter';
 import { getModel } from './models';
 import {
@@ -45,7 +45,9 @@ export function useActiveEditorModel({
         clearPendingReveal(groupId);
       }
       void updateGitGutter(editor, tab);
-      editor.focus();
+      // Only the active group takes focus: a split re-rendering in the background
+      // (e.g. after a tab was dragged out of it) must not steal the active group.
+      if (isActiveGroup(groupId)) editor.focus();
     }
   }, [groupId, activeTabId, editorVersion]);
 }

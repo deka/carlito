@@ -1,5 +1,6 @@
 import { escapeRegExp } from '@shared/search-replace';
-import { getEditor } from '../../editor/editorRegistry';
+import { getActiveCodeEditor } from '../../editor/editorRegistry';
+import { splitEditor } from '../../editor/splitEditor';
 import { restartLanguageClient } from '../../lsp/LanguageClientService';
 import { navigateProblem } from '../../problems/navigation';
 import { openAdjacentSearchResult } from '../../search/navigation';
@@ -17,7 +18,7 @@ import { registerCommand } from '../registry';
 
 /** Like VS Code: a single-line selection in the focused editor seeds the search query. */
 function seedSearchFromSelection(): void {
-  const editor = getEditor();
+  const editor = getActiveCodeEditor();
   const model = editor?.getModel();
   const selection = editor?.getSelection();
   if (!editor?.hasTextFocus() || !model || !selection || selection.isEmpty()) return;
@@ -129,13 +130,13 @@ export function registerWorkbenchCommands(): void {
     id: 'workbench.action.splitEditorRight',
     title: 'Split Editor Right',
     keybinding: 'Ctrl+Alt+Right',
-    run: () => useEditorStore.getState().splitActive('vertical'),
+    run: () => splitEditor('vertical'),
   });
   registerCommand({
     id: 'workbench.action.splitEditorDown',
     title: 'Split Editor Down',
     keybinding: 'Ctrl+Alt+Down',
-    run: () => useEditorStore.getState().splitActive('horizontal'),
+    run: () => splitEditor('horizontal'),
   });
   registerCommand({
     id: 'lsp.restart',

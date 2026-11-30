@@ -52,7 +52,7 @@ import {
   markdownExternalImageUrl,
 } from '../markdown/markdownPathUtils';
 import { registerRichEditFlusher } from '../markdown/pendingRichEdits';
-import type { EditorTab } from '../store/useEditorStore';
+import { isActiveGroup, type EditorTab } from '../store/useEditorStore';
 import { MarkdownPreview } from './MarkdownPreview';
 
 interface Props {
@@ -247,14 +247,16 @@ function toggleTask(state: EditorState, dispatch?: EditorView['dispatch']): bool
 export function MarkdownRichEditor({ groupId, tab, onShowSource }: Props) {
   const model = getModel(tab.uri);
   if (!model) return <MarkdownPreview groupId={groupId} onShowSource={onShowSource} />;
-  return <RichEditorSurface key={tab.uri} tab={tab} model={model} onShowSource={onShowSource} />;
+  return <RichEditorSurface key={tab.uri} groupId={groupId} tab={tab} model={model} onShowSource={onShowSource} />;
 }
 
 function RichEditorSurface({
+  groupId,
   tab,
   model,
   onShowSource,
 }: {
+  groupId: string;
   tab: EditorTab;
   model: monaco.editor.ITextModel;
   onShowSource: () => void;
@@ -439,7 +441,8 @@ function RichEditorSurface({
         editor = created;
         editorRef.current = created;
         baseline = created.action(serialize);
-        created.action((ctx) => ctx.get(editorViewCtx).focus());
+        // Only the active split takes focus: focusing a background one would make it active.
+        if (isActiveGroup(groupId)) created.action((ctx) => ctx.get(editorViewCtx).focus());
       })
       .catch((reason: unknown) => {
         console.error(reason);
@@ -482,7 +485,7 @@ function RichEditorSurface({
       editorRef.current = undefined;
       void editor?.destroy();
     };
-  }, [model, tab.uri, tabPath]);
+  }, [groupId, model, tab.uri, tabPath]);
 
   const run = (action: (ctx: Ctx) => unknown): void => {
     const editor = editorRef.current;
