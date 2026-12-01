@@ -13,6 +13,20 @@ export type CarloThemeKind = (typeof CARLO_THEMES)[number]['kind'];
 
 export const CARLO_DEFAULT_THEME: CarloThemeId = 'Nord';
 
+/**
+ * - `allow-all`: every permission the agent asks for is granted, and its most permissive mode is used.
+ * - `ask`: permission requests show up under the comment they belong to.
+ */
+export type CarloAgentPermissions = 'allow-all' | 'ask';
+
+/** An agent speaking ACP (Agent Client Protocol) over stdio, e.g. `claude-agent-acp`, `codex-acp`, `opencode acp`. */
+export interface CarloAgentConfig {
+  command: string;
+  args: string[];
+  env: Record<string, string>;
+  permissions: CarloAgentPermissions;
+}
+
 export interface CarloUserConfig {
   theme: CarloThemeId;
   mainView: {
@@ -30,6 +44,8 @@ export interface CarloUserConfig {
     /** Check GitHub for a newer Carlo release shortly after launch and once a day. */
     checkAutomatically: boolean;
   };
+  /** The agent review comments are sent to; null turns commenting off. */
+  agent: CarloAgentConfig | null;
 }
 
 export function defaultUserConfig(): CarloUserConfig {
@@ -51,6 +67,7 @@ export function defaultUserConfig(): CarloUserConfig {
     updates: {
       checkAutomatically: true,
     },
+    agent: null,
   };
 }
 
@@ -66,6 +83,18 @@ function numberInRange(value: unknown, fallback: number, min: number, max: numbe
 
 function booleanValue(value: unknown, fallback: boolean): boolean {
   return typeof value === 'boolean' ? value : fallback;
+}
+
+function agentValue(value: unknown): CarloAgentConfig | null {
+  if (!value || typeof value !== 'object') return null;
+  const agent = value as Partial<Record<keyof CarloAgentConfig, unknown>>;
+  if (typeof agent.command !== 'string' || agent.command.trim().length === 0) return null;
+  const args = Array.isArray(agent.args) ? agent.args.filter((arg): arg is string => typeof arg === 'string') : [];
+  const env: Record<string, string> = {};
+  if (agent.env && typeof agent.env === 'object') {
+    for (const [key, entry] of Object.entries(agent.env)) if (typeof entry === 'string') env[key] = entry;
+  }
+  return { command: agent.command.trim(), args, env, permissions: agent.permissions === 'ask' ? 'ask' : 'allow-all' };
 }
 
 function themeIdValue(value: unknown, fallback: CarloThemeId): CarloThemeId {
@@ -100,5 +129,6 @@ export function mergeUserConfig(
         defaults.updates.checkAutomatically,
       ),
     },
+    agent: config?.agent === undefined ? defaults.agent : agentValue(config.agent),
   };
 }

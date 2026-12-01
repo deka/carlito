@@ -6,7 +6,8 @@
 import type { CapturePageRect } from '@shared/capture-types';
 import { markdownAreaTarget, markdownSelectionTarget, markdownViewAt } from './markdownTargets';
 import { absolutePath, reanchorFromDisk } from './stackSync';
-import { hasReviewDraft, rememberFocus, useReviewStore, type ReviewTarget } from './useReviewStore';
+import { replyToComment, sendComments, sendNow } from './agentSend';
+import { hasReviewDraft, isPending, rememberFocus, useReviewStore, type ReviewTarget } from './useReviewStore';
 
 /** Review UI, sidebar, activity and status bars: releasing the mouse there never opens a bubble. */
 const ignoredSelector = '.review-ui, .status-bar, .sidebar, .activity-bar';
@@ -143,7 +144,7 @@ function fallbackRect(): CapturePageRect {
   return { x, y: (box?.top ?? 0) + 40, width, height: 0 };
 }
 
-/** Opens a stacked comment's file at its lines and its bubble, to edit or delete it. */
+/** Opens a comment's file at its lines and its bubble: to edit a waiting comment, or read and answer the agent under a sent one. */
 export async function openStackedComment(id: string): Promise<void> {
   const state = useReviewStore.getState();
   const comment = state.stack.find((candidate) => candidate.id === id);
@@ -178,12 +179,30 @@ export async function openStackedComment(id: string): Promise<void> {
     includeImage: Boolean(comment.imageDataUrl),
     selectedText: '',
     editingId: comment.id,
-    draft: comment.message,
+    // A sent comment's bubble holds the answer to the agent, not the comment.
+    draft: comment.status ? '' : comment.message,
   });
 }
 
-/** Sends stacked comments (all, or `ids`), their lines checked against the files first. */
+/** Sends waiting comments (all, or `ids`) to the agent, their lines checked against the files first. */
 export async function sendStackedComments(ids?: string[]): Promise<void> {
-  await reanchorFromDisk(ids).catch(console.error);
-  useReviewStore.getState().sendStack(ids);
+  const wanted = ids ?? useReviewStore.getState().stack.filter(isPending).map((comment) => comment.id);
+  if (wanted.length === 0) return;
+  await reanchorFromDisk(wanted).catch(console.error);
+  await sendComments(wanted);
+}
+
+/** Enter in the bubble: answers the agent under a sent comment, or saves, stacks or sends the comment. */
+export function submitBubble(): void {
+  const state = useReviewStore.getState();
+  const { bubble } = state;
+  const followed = bubble?.editingId ? state.stack.find((comment) => comment.id === bubble.editingId && comment.status) : undefined;
+  if (followed) {
+    const text = bubble?.draft.trim();
+    if (!text || followed.status === 'sent') return;
+    state.closeBubble();
+    void replyToComment(followed.id, text);
+    return;
+  }
+  sendNow(state.submitBubble());
 }

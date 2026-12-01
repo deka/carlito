@@ -1,6 +1,7 @@
 import { useActiveTab, useEditorStore } from '../store/useEditorStore';
 import { problemCounts, useProblemsStore } from '../store/useProblemsStore';
 import { useBottomPanelStore } from '../store/useBottomPanelStore';
+import { AgentStatusIndicator } from './AgentStatusIndicator';
 import { DevcontainerIndicator } from './DevcontainerIndicator';
 import { GitBranchIndicator } from './GitBranchIndicator';
 import { LspStatusIndicator } from './LspStatusIndicator';
@@ -38,6 +39,7 @@ export function StatusBar() {
       <GitBranchIndicator />
       <span className="status-spacer" />
       <UpdateIndicator />
+      <AgentStatusIndicator />
       {tab?.languageId ? <span className="status-item status-language">{tab.languageId}</span> : null}
       <LspStatusIndicator languageId={tab?.languageId} rootUri={workspaceRootUri} />
     </footer>

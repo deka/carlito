@@ -1,4 +1,7 @@
-import type { ReviewTarget, SentBatch, StackedComment } from './useReviewStore';
+import type { AgentPromptBlock, AgentPromptRequest } from '@shared/agent-types';
+import { fileUriFromPath } from '../utils/uriUtils';
+import { absolutePath } from './stackSync';
+import type { ReviewTarget, StackedComment } from './useReviewStore';
 
 /** `src/foo.ts · lines 43–44`, for people. */
 export function targetLabel(target: ReviewTarget): string {
@@ -15,81 +18,81 @@ export function linesLabel(target: ReviewTarget): string {
     : `lines ${target.startLine}–${target.endLine}`;
 }
 
-/** `@src/foo.ts#43-44`, the reference Claude Code reads the lines from. Detached comments only name the file. */
-function reference(comment: StackedComment): string | undefined {
+const scopeInstructions = [
+  'Each comment is about the passage the user selected, quoted under "Commented text".',
+  'Read it as the user meant it, the way a colleague would when reviewing the code with them: what change do they want to see, and where?',
+  'If the comment can reasonably mean different things (only the selection or the whole file or project, which wording, which of several approaches), do not pick one yourself: ask first and leave that comment unchanged.',
+  'Never apply a narrow reading just because it matches the selection when the user may well have meant more.',
+].join('\n');
+
+const toolInstructions = [
+  'Report on every comment with the carlito tools, passing its comment_id. This is the only way the user hears from you:',
+  '- resolve_comment once you have fully applied it as the user meant it. Silently: no summary, no explanation.',
+  '- ask_user when you are blocked, need a decision, or the comment is ambiguous (see above). Ask a short, concrete question, offering the options you see. Then carry on with the other comments.',
+  '- decline_comment when it should not be applied (already done, obsolete, wrong), with a one-sentence reason.',
+  'Anything you would want to tell the user about a comment (a doubt, a choice you made, a caveat) goes through ask_user, never in a chat message: chat messages are never shown.',
+].join('\n');
+
+const noToolInstructions =
+  'You cannot reply under a comment here: when a comment is ambiguous or blocked, leave it unchanged rather than guessing.';
+
+/** Where the comment points, in words any agent understands (no tool-specific `@file` syntax). */
+function whereText(comment: StackedComment): string {
   const { target } = comment;
-  if (!target.path) return undefined;
-  if (!target.startLine || comment.detached) return `@${target.path}`;
-  const end = target.endLine && target.endLine !== target.startLine ? `-${target.endLine}` : '';
-  return `@${target.path}#${target.startLine}${end}`;
+  if (!target.path) return 'A screen area of the app (see the screenshot).';
+  const lines = target.startLine ? `, ${linesLabel(target)}` : '';
+  const how = target.origin === 'markdown' ? ' (selected in the rendered Markdown preview)' : '';
+  if (comment.detached) return `File: ${target.path}${how}. The commented lines are no longer in the file: the quote is how they read then.`;
+  return `File: ${target.path}${lines}${how}.`;
 }
 
-/** One comment as typed into the Claude terminal; `image` is its attachment number. */
-function commentPrompt(comment: StackedComment, image: number | undefined): string {
-  const parts: string[] = [];
-  const ref = reference(comment);
-  if (ref) parts.push(ref);
-  // Without valid line numbers, quote the passage so Claude knows what the comment is about.
-  if ((!comment.target.startLine || comment.detached) && comment.target.snippet) {
-    parts.push(comment.target.snippet.split('\n').map((line) => `> ${line}`).join('\n'));
+function commentBlocks(comment: StackedComment): AgentPromptBlock[] {
+  const { target } = comment;
+  const parts = [`<comment id="${comment.id}">`, whereText(comment)];
+  if (target.snippet) {
+    // The file may have changed since: the quote tells the agent what the comment is about.
+    parts.push(`Commented text:\n\`\`\`${target.languageId ?? ''}\n${target.snippet}\n\`\`\``);
   }
-  parts.push(comment.message);
-  if (image) parts.push(`[Image #${image}]`);
-  return parts.join('\n');
-}
-
-/** The comments grouped by file (in order of first appearance), each with its image number. */
-function numbered(batch: SentBatch): { comment: StackedComment; image: number | undefined }[] {
-  const byFile = new Map<string, StackedComment[]>();
-  for (const comment of batch.comments) {
-    const key = comment.target.path ?? '';
-    byFile.set(key, [...(byFile.get(key) ?? []), comment]);
+  parts.push(`Comment: ${comment.message}`);
+  if (comment.thread?.length) {
+    const lines = comment.thread.map((reply) => `${reply.from === 'agent' ? 'You' : 'User'}: ${reply.text}`);
+    parts.push(`Exchange so far under this comment (the last message is the newest):\n${lines.join('\n')}`);
   }
-  let image = 0;
-  return [...byFile.values()].flat().map((comment) => ({ comment, image: comment.imageDataUrl ? ++image : undefined }));
+  parts.push('</comment>');
+  const blocks: AgentPromptBlock[] = [{ type: 'text', text: parts.join('\n') }];
+  if (target.path) blocks.push({ type: 'resource_link', uri: fileUriFromPath(absolutePath(target.path)), name: target.path });
+  const image = comment.imageDataUrl ? imageBlock(comment.imageDataUrl) : undefined;
+  if (image) blocks.push(image);
+  return blocks;
 }
 
-/** The text that would be pasted into the Claude terminal, comments grouped by file. */
-export function promptText(batch: SentBatch): string {
-  const entries = numbered(batch);
-  if (entries.length === 1) return commentPrompt(entries[0]!.comment, entries[0]!.image);
-  return [`Review comments (${entries.length}):`, ...entries.map((entry) => commentPrompt(entry.comment, entry.image))].join('\n\n');
+/** `data:image/png;base64,…` as an image block. */
+function imageBlock(dataUrl: string): AgentPromptBlock | undefined {
+  const match = /^data:([^;,]+);base64,(.*)$/s.exec(dataUrl);
+  return match ? { type: 'image', mimeType: match[1]!, data: match[2]! } : undefined;
 }
 
-/** Shortens a data URL so the JSON stays readable: kind, size and the first bytes. */
-function elideDataUrl(dataUrl: string): string {
-  const comma = dataUrl.indexOf(',');
-  const data = dataUrl.slice(comma + 1);
-  const bytes = Math.round((data.length * 3) / 4);
-  return `${dataUrl.slice(0, comma + 1)}${data.slice(0, 24)}… (${(bytes / 1024).toFixed(1)} KB)`;
-}
-
-/** Everything that would go to Claude, raw. Captures are elided unless `fullImages`. */
-export function payloadObject(batch: SentBatch, fullImages = false) {
-  const images: { id: string; mediaType: string; data: string }[] = [];
-  const comments = numbered(batch).map(({ comment, image }) => {
-    const { target } = comment;
-    let imageId: string | null = null;
-    if (comment.imageDataUrl && image) {
-      imageId = `image-${image}`;
-      images.push({
-        id: imageId,
-        mediaType: comment.imageDataUrl.slice(5, comment.imageDataUrl.indexOf(';')),
-        data: fullImages ? comment.imageDataUrl : elideDataUrl(comment.imageDataUrl),
-      });
-    }
-    return {
-      file: target.path ?? null,
-      lines: target.startLine && !comment.detached ? [target.startLine, target.endLine ?? target.startLine] : null,
-      reference: reference(comment) ?? null,
-      origin: target.origin,
-      language: target.languageId ?? null,
-      status: comment.detached ? 'detached' : 'anchored',
-      snippet: target.snippet ?? null,
-      comment: comment.message,
-      image: imageId,
-      createdAt: new Date(comment.createdAt).toISOString(),
-    };
-  });
-  return { kind: batch.kind, prompt: promptText(batch), comments, images };
+/**
+ * The prompt that sends review comments to the agent. `commentTools`: the agent
+ * took Carlito's tools, so it is told to report on each comment with them.
+ * `reply`: the user answered under a comment the agent already saw.
+ */
+export function agentPrompt(comments: StackedComment[], commentTools: boolean, reply = false): AgentPromptRequest {
+  const count = comments.length === 1 ? 'a comment' : `${comments.length} comments`;
+  const opening = reply
+    ? 'The user is reviewing the workspace in Carlito, their editor, and answered you under a review comment. ' +
+      'Their answer is the last message of the exchange below: act on the comment with it in mind.'
+    : `The user is reviewing the workspace in Carlito, their editor, and left ${count} for you below. Apply each one in the workspace.`;
+  const intro = [
+    opening,
+    scopeInstructions,
+    commentTools ? toolInstructions : noToolInstructions,
+    'The user does not read your chat messages: do not summarise or confirm what you did.',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+  return {
+    blocks: [{ type: 'text', text: intro }, ...comments.flatMap(commentBlocks)],
+    commentIds: comments.map((comment) => comment.id),
+  };
 }

@@ -321,3 +321,8 @@
 }
 @keyframes devcontainer-spin { to { transform: rotate(360deg); } }
 .devcontainer-overlay-log { min-height: 0; }
+
+.status-agent { max-width: 280px; white-space: nowrap; color: var(--muted); }
+.status-agent-working { color: var(--accent); }
+.status-agent-error { color: var(--git-deleted); }
+.status-agent-asking { color: var(--git-modified); font-weight: 600; }

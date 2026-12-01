@@ -1,5 +1,7 @@
 import { runCommand } from '../commands/registry';
-import { useReviewStore } from '../review/useReviewStore';
+import { useAgentConfigured } from '../review/agentAvailability';
+import { useAgentStore } from '../agent/useAgentStore';
+import { isPending, useReviewStore } from '../review/useReviewStore';
 import { useSearchStore } from '../store/useSearchStore';
 import { useWorkbenchUiStore } from '../store/useWorkbenchUiStore';
 import { WorkspaceMenuButton } from './WorkspaceMenu';
@@ -58,10 +60,29 @@ export function ActivityBar() {
   const explorerActive = sidebarVisible && sidebarView === 'explorer';
   const searchActive = sidebarVisible && sidebarView === 'search';
   const gitActive = sidebarVisible && sidebarView === 'git';
-  const commentsActive = sidebarVisible && sidebarView === 'comments';
+  const agentConfigured = useAgentConfigured();
+  const commentsActive = agentConfigured && sidebarVisible && sidebarView === 'comments';
   const reviewMode = useReviewStore((state) => state.mode);
-  const stackSize = useReviewStore((state) => state.stack.length);
-  const modeLabel = reviewMode === 'off' ? 'comment mode off' : reviewMode === 'single' ? 'single: each comment is sent' : 'multiple: comments are stacked';
+  const stackSize = useReviewStore((state) => state.stack.filter(isPending).length);
+  // Questions from the agent count too: they wait for the user as much as unsent comments.
+  const questions =
+    useReviewStore(
+      (state) => state.stack.filter((comment) => comment.status === 'question').length,
+    ) + useAgentStore((state) => state.permissions.length);
+  const agent = useAgentStore((state) => state.status);
+  const agentBusy = agentConfigured && (agent.state === 'working' || agent.state === 'starting');
+  const agentName = agent.agentName ?? 'The agent';
+  const agentLine = !agentBusy
+    ? ''
+    : agent.state === 'starting'
+      ? `\n${agentName} is starting…`
+      : `\n${agentName} is working${agent.activity ? `: ${agent.activity}` : '…'}`;
+  const modeLabel =
+    reviewMode === 'off'
+      ? 'comment mode off'
+      : reviewMode === 'single'
+        ? 'single: each comment is sent'
+        : 'multiple: comments are stacked';
 
   return (
     <nav className="activity-bar" aria-label="Activity Bar">
@@ -113,15 +134,28 @@ export function ActivityBar() {
           type="button"
           onClick={() => {
             // Opening the view with commenting off turns on Single: one click instead of two.
-            if (!commentsActive && reviewMode === 'off') useReviewStore.getState().setMode('single');
+            if (!commentsActive && reviewMode === 'off')
+              useReviewStore.getState().setMode('single');
             useWorkbenchUiStore.getState().toggleSidebarView('comments');
           }}
-          title={`Comments (${modeLabel}${stackSize ? `, ${stackSize} waiting` : ''}) · Ctrl+Alt+R toggles the mode`}
+          disabled={!agentConfigured}
+          title={
+            agentConfigured
+              ? `Comments (${modeLabel}${stackSize ? `, ${stackSize} waiting` : ''}${questions ? `, ${questions} to answer` : ''}) · Ctrl+Alt+R toggles the mode${agentLine}`
+              : 'Comments need an ACP agent: set one in Settings'
+          }
           aria-label="Toggle Comments"
           aria-pressed={commentsActive}
         >
           {reviewMode === 'multiple' ? icons.comments : icons.comment}
-          {stackSize > 0 ? <span className="activity-badge">{stackSize > 99 ? '99+' : stackSize}</span> : null}
+          {agentBusy ? (
+            <span className="activity-agent-busy" aria-label={agentLine.trim()} />
+          ) : null}
+          {agentConfigured && stackSize + questions > 0 ? (
+            <span className={`activity-badge ${questions > 0 ? 'activity-badge-attention' : ''}`}>
+              {stackSize + questions > 99 ? '99+' : stackSize + questions}
+            </span>
+          ) : null}
         </button>
         <button
           className="activity-bar-button"

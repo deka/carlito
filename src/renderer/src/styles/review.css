@@ -218,89 +218,6 @@
   color: var(--fg);
 }
 .review-secondary:hover { background: var(--hover); }
-
-/* "What Claude would receive" preview. */
-.review-sent-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 1002;
-  display: grid;
-  place-items: center;
-  background: rgba(0, 0, 0, 0.35);
-}
-.review-sent {
-  display: flex;
-  flex-direction: column;
-  width: min(640px, calc(100vw - 40px));
-  max-height: calc(100vh - 60px);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--panel);
-  box-shadow: var(--shadow);
-  animation: review-pop 160ms ease-out;
-}
-.review-sent-header,
-.review-sent-footer {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-}
-.review-sent-header { border-bottom: 1px solid var(--border-subtle); }
-.review-sent-footer {
-  justify-content: flex-end;
-  border-top: 1px solid var(--border-subtle);
-}
-.review-sent-title { flex: 1; font-weight: 600; }
-.review-sent-badge {
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: 11px;
-}
-.review-sent-body {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 14px;
-  overflow: auto;
-}
-.review-sent-body h3 {
-  margin: 0 0 5px;
-  color: var(--muted);
-  font-size: 10px;
-  font-weight: 650;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-.review-sent-where {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 8px;
-  font-family: var(--mono-font-family);
-  font-size: 12px;
-}
-.review-sent-origin {
-  color: var(--muted);
-  font-family: var(--font-family);
-  font-size: 11px;
-}
-.review-sent-snippet,
-.review-sent-raw pre {
-  margin: 0;
-  max-height: 220px;
-  padding: 8px 10px;
-  overflow: auto;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  background: var(--bg);
-  font-family: var(--mono-font-family);
-  font-size: 12px;
-  line-height: 1.5;
-  white-space: pre;
-}
 .review-sent-line {
   display: inline-block;
   width: 3.5ch;
@@ -309,27 +226,6 @@
   text-align: right;
   user-select: none;
 }
-.review-sent-message {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.5;
-  white-space: pre-wrap;
-}
-.review-sent-muted { margin: 0; color: var(--muted); font-size: 12px; }
-.review-sent-image {
-  display: block;
-  max-width: 100%;
-  max-height: 240px;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-}
-.review-sent-raw summary {
-  margin-bottom: 6px;
-  color: var(--muted);
-  font-size: 12px;
-  cursor: pointer;
-}
-.review-sent-raw pre { white-space: pre-wrap; }
 
 .review-target-outline {
   position: fixed;
@@ -338,13 +234,6 @@
   border-radius: 4px;
   background: color-mix(in srgb, var(--accent) 7%, transparent);
   pointer-events: none;
-}
-.review-sent-hint {
-  margin-left: 8px;
-  color: var(--muted);
-  font-weight: 400;
-  letter-spacing: 0;
-  text-transform: none;
 }
 
 /* Comment mode in the activity bar: the icon shows the mode, the badge the waiting comments. */
@@ -385,6 +274,20 @@
   font-family: var(--font-family);
 }
 .comment-row.detached .comment-message { color: var(--muted); font-style: italic; }
+/* Sent comments: a mark for where they are with the agent; handled ones fade. */
+.comment-status {
+  flex: 0 0 auto;
+  width: 1.2em;
+  color: var(--muted);
+  font-size: 11px;
+  text-align: center;
+}
+.comment-row.comment-sent .comment-status { color: var(--accent); }
+.comment-row.comment-question .comment-status { color: var(--git-modified); font-weight: 700; }
+.comment-row.comment-failed .comment-status { color: var(--git-deleted); font-weight: 700; }
+.comment-row.comment-resolved .comment-message,
+.comment-row.comment-declined .comment-message { color: var(--muted); }
+.comment-row.comment-declined .comment-message { text-decoration: line-through; }
 .comment-image { display: grid; flex: 0 0 auto; color: var(--muted); }
 .comment-message {
   flex: 1 1 auto;
@@ -416,35 +319,151 @@
   stroke-width: 1.5;
 }
 
-/* Raw JSON preview. */
-.review-sent-json {
-  margin: 0;
-  padding: 10px 12px;
-  overflow: auto;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  background: var(--bg);
-  font-family: var(--mono-font-family);
-  font-size: 12px;
-  line-height: 1.5;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-.review-sent-images { display: flex; flex-wrap: wrap; gap: 10px; }
-.review-sent-images figure { margin: 0; }
-.review-sent-images img {
-  display: block;
-  max-width: 260px;
-  max-height: 160px;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-}
-.review-sent-images figcaption { color: var(--muted); font-family: var(--mono-font-family); font-size: 11px; }
-.review-sent-spacer { flex: 1; }
-
 /* Gutter icon on a stacked comment's first line. */
 .monaco-editor .review-glyph {
   cursor: pointer;
   background: center / 12px 12px no-repeat
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z' fill='%237c6cf2' fill-opacity='.25' stroke='%237c6cf2' stroke-width='1.3' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* Gutter icon of a sent comment: busy while the agent works, loud when it asks, faded once handled. */
+.monaco-editor .review-glyph-sent { animation: review-glyph-busy 1.2s ease-in-out infinite alternate; }
+@keyframes review-glyph-busy {
+  from { opacity: 1; }
+  to { opacity: 0.35; }
+}
+.monaco-editor .review-glyph-question {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z' fill='%23e0a420' fill-opacity='.35' stroke='%23e0a420' stroke-width='1.3' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.monaco-editor .review-glyph-resolved,
+.monaco-editor .review-glyph-declined { filter: grayscale(1); opacity: 0.45; }
+
+/* Questions from the agent wait for the user: the badge says so. */
+.activity-badge-attention { background: var(--git-modified); color: #1e1e1e; }
+
+/* The exchange under a sent comment, in its bubble. */
+.review-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+.review-thread-entry {
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.review-thread-agent {
+  border-left: 2px solid var(--accent);
+  background: var(--accent-soft);
+}
+.review-thread-who {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.review-thread-entry p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.review-thread-state { color: var(--muted); font-size: 11px; }
+.review-thread-state:empty { display: none; }
+.review-thread-state-question { color: var(--git-modified); font-weight: 600; }
+.review-thread-state-sent { color: var(--accent); }
+
+/* The same exchange, one line per message, under the comment in the Comments view. */
+.comment-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding-right: 8px;
+  padding-bottom: 3px;
+}
+.comment-reply {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 18px;
+  cursor: pointer;
+}
+.comment-reply-who { flex: 0 0 auto; font-weight: 600; }
+.comment-reply-agent .comment-reply-who { color: var(--accent); }
+.comment-reply-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.comment-reply-action {
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 1px 8px;
+  border: 1px solid var(--git-modified);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--git-modified);
+  font-size: 11px;
+  cursor: pointer;
+}
+.comment-reply-action:hover { background: var(--hover); }
+
+/* The agent asks before acting (permissions set to "Ask under the comment"). */
+.review-permission {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--git-modified);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--git-modified) 10%, transparent);
+}
+.review-permission-compact { gap: 4px; margin: 2px 0 4px; padding: 4px 6px; }
+.review-permission-title {
+  overflow: hidden;
+  font-family: var(--mono-font-family);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.review-permission:not(.review-permission-compact) .review-permission-title { white-space: pre-wrap; overflow-wrap: anywhere; }
+.review-permission-label { color: var(--git-modified); font-family: var(--font-family); font-weight: 650; }
+.review-permission-options { display: flex; flex-wrap: wrap; gap: 4px; }
+.review-permission-options button {
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg);
+  font-size: 11px;
+  cursor: pointer;
+}
+.review-permission-options button:hover { background: var(--hover); }
+.review-permission-options .review-permission-allow { border-color: var(--accent); color: var(--accent); }
+
+/* The agent is working on comments: a small spinning ring on the Comments button. */
+.activity-agent-busy {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: activity-agent-spin 0.9s linear infinite;
+  pointer-events: none;
+}
+@keyframes activity-agent-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .activity-agent-busy { border-color: var(--accent); animation: none; }
 }

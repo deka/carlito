@@ -8,6 +8,7 @@ import { registerDevcontainerHandlers } from './devcontainer/devcontainer-servic
 import { registerFileHandlers } from './ipc/file-handlers';
 import { registerGitHandlers } from './ipc/git-handlers';
 import { registerLspHandlers } from './ipc/lsp-handlers';
+import { registerAgentHandlers } from './ipc/agent-handlers';
 import { registerRecentWorkspaceHandlers } from './ipc/recent-workspace-handlers';
 import { registerTerminalHandlers } from './ipc/terminal-handlers';
 import { registerWindowHandlers } from './ipc/window-handlers';
@@ -31,6 +32,7 @@ if (!gotSingleInstanceLock) {
   ipcMain.handle(IPC.ping, () => 'pong');
   loadLanguageConfig();
   loadUserConfig();
+  registerAgentHandlers();
   registerCliHandlers();
   registerConfigHandlers();
   registerDevcontainerHandlers();

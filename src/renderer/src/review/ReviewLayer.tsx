@@ -1,16 +1,29 @@
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import type { CapturePageRect } from '@shared/capture-types';
-import { payloadObject, promptText, targetLabel } from './payload';
-import { finishCapture, installReviewSelectionListeners } from './reviewController';
+import { targetLabel } from './payload';
+import { permissionsFor, useAgentStore } from '../agent/useAgentStore';
+import { stopAgent } from './agentSend';
+import { PermissionPrompt } from './PermissionPrompt';
+import { finishCapture, installReviewSelectionListeners, submitBubble } from './reviewController';
 import { installStackSync } from './stackSync';
-import { hasReviewDraft, useReviewStore, type ReviewBubble, type SentBatch } from './useReviewStore';
+import {
+  hasReviewDraft,
+  useReviewStore,
+  type ReviewBubble,
+  type StackedComment,
+} from './useReviewStore';
 
-/** Everything review notes draw over the workbench: flash, crosshair, bubble, sent preview. */
+/** Everything review notes draw over the workbench: flash, crosshair, bubble. */
 export function ReviewLayer() {
   const capturing = useReviewStore((state) => state.capturing);
   const bubble = useReviewStore((state) => state.bubble);
   const flash = useReviewStore((state) => state.flash);
-  const sent = useReviewStore((state) => state.sent);
 
   useEffect(() => installReviewSelectionListeners(), []);
   useEffect(() => installStackSync(), []);
@@ -19,12 +32,13 @@ export function ReviewLayer() {
     <>
       {flash ? <CaptureFlash key={flash.key} rect={flash.rect} /> : null}
       {capturing ? <CaptureOverlay /> : null}
-      {bubble && bubble.rect.height > 0 && !(bubble.target.origin === 'code' && bubble.selectedText) ? (
+      {bubble &&
+      bubble.rect.height > 0 &&
+      !(bubble.target.origin === 'code' && bubble.selectedText) ? (
         // Drawn areas and rendered selections (which lose their highlight to the bubble's focus) get an outline.
         <div className="review-target-outline" style={rectStyle(bubble.rect)} />
       ) : null}
       {bubble ? <Bubble key={bubble.key} bubble={bubble} /> : null}
-      {sent ? <SentPreview batch={sent} /> : null}
     </>
   );
 }
@@ -37,7 +51,9 @@ function rectStyle(rect: CapturePageRect) {
 function CaptureFlash({ rect }: { rect: CapturePageRect }) {
   const [done, setDone] = useState(false);
   if (done) return null;
-  return <div className="review-flash" style={rectStyle(rect)} onAnimationEnd={() => setDone(true)} />;
+  return (
+    <div className="review-flash" style={rectStyle(rect)} onAnimationEnd={() => setDone(true)} />
+  );
 }
 
 const minArea = 8;
@@ -184,9 +200,22 @@ function Bubble({ bubble }: { bubble: ReviewBubble }) {
   const store = useReviewStore.getState();
   const mode = useReviewStore((state) => state.mode);
   const stackSize = useReviewStore((state) => state.stack.length);
-  const canSend = bubble.draft.trim().length > 0;
+  // A sent comment: the bubble shows what the agent said and takes the answer.
+  const followed = useReviewStore((state) =>
+    bubble.editingId
+      ? state.stack.find((comment) => comment.id === bubble.editingId && comment.status)
+      : undefined,
+  );
+  const working = followed?.status === 'sent';
+  const canSend = bubble.draft.trim().length > 0 && !working;
   const editing = Boolean(bubble.editingId);
-  const action = editing ? 'Save' : mode === 'multiple' ? `Add to stack (${stackSize + 1})` : 'Send to Claude';
+  const action = followed
+    ? 'Reply'
+    : editing
+      ? 'Save'
+      : mode === 'multiple'
+        ? `Add to stack (${stackSize + 1})`
+        : 'Send to the agent';
 
   return (
     <div
@@ -194,32 +223,34 @@ function Bubble({ bubble }: { bubble: ReviewBubble }) {
       className="review-ui review-bubble"
       style={{ left, top, width, maxHeight }}
       role="dialog"
-      aria-label="Comment for Claude"
+      aria-label={followed ? 'Comment sent to the agent' : 'Comment for the agent'}
     >
-      <div className="review-mode-switch" role="radiogroup" aria-label="What to send">
-        <button
-          type="button"
-          role="radio"
-          aria-checked={!bubble.includeImage}
-          className={bubble.includeImage ? '' : 'on'}
-          disabled={!target.snippet}
-          onClick={() => store.updateBubble({ includeImage: false })}
-          title="Send the text of the selection"
-        >
-          Text
-        </button>
-        <button
-          type="button"
-          role="radio"
-          aria-checked={bubble.includeImage}
-          className={bubble.includeImage ? 'on' : ''}
-          disabled={!bubble.imageDataUrl}
-          onClick={() => store.updateBubble({ includeImage: true })}
-          title="Send a screenshot of the selection"
-        >
-          Image
-        </button>
-      </div>
+      {followed ? null : (
+        <div className="review-mode-switch" role="radiogroup" aria-label="What to send">
+          <button
+            type="button"
+            role="radio"
+            aria-checked={!bubble.includeImage}
+            className={bubble.includeImage ? '' : 'on'}
+            disabled={!target.snippet}
+            onClick={() => store.updateBubble({ includeImage: false })}
+            title="Send the text of the selection"
+          >
+            Text
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={bubble.includeImage}
+            className={bubble.includeImage ? 'on' : ''}
+            disabled={!bubble.imageDataUrl}
+            onClick={() => store.updateBubble({ includeImage: true })}
+            title="Send a screenshot of the selection"
+          >
+            Image
+          </button>
+        </div>
+      )}
       <div className="review-thumb">
         {bubble.includeImage && bubble.imageDataUrl ? (
           <img src={bubble.imageDataUrl} alt="" draggable={false} />
@@ -227,7 +258,9 @@ function Bubble({ bubble }: { bubble: ReviewBubble }) {
           <pre className="review-thumb-text">
             {target.snippet.split('\n').map((line, index) => (
               <div key={index}>
-                {target.startLine ? <span className="review-sent-line">{target.startLine + index}</span> : null}
+                {target.startLine ? (
+                  <span className="review-sent-line">{target.startLine + index}</span>
+                ) : null}
                 {line || ' '}
               </div>
             ))}
@@ -241,15 +274,29 @@ function Bubble({ bubble }: { bubble: ReviewBubble }) {
           </span>
         </div>
       </div>
+      {followed ? <CommentThread comment={followed} /> : null}
       <textarea
         ref={textareaRef}
         className="review-input"
-        rows={3}
-        placeholder="What should Claude know or do here?"
+        rows={followed ? 2 : 3}
+        disabled={working}
+        placeholder={
+          working
+            ? 'The agent is working on it…'
+            : followed
+              ? followed.status === 'question'
+                ? 'Answer the agent'
+                : 'Not quite? Tell the agent'
+              : 'What should the agent know or do here?'
+        }
         value={bubble.draft}
         onChange={(event) => store.updateBubble({ draft: event.target.value })}
         onKeyDown={(event) => {
-          const copyKey = (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'c';
+          const copyKey =
+            (event.ctrlKey || event.metaKey) &&
+            !event.shiftKey &&
+            !event.altKey &&
+            event.key.toLowerCase() === 'c';
           if (copyKey && !bubble.draft && bubble.selectedText) {
             // Review mode grabs focus on every selection: copying it must still work.
             event.preventDefault();
@@ -263,7 +310,7 @@ function Bubble({ bubble }: { bubble: ReviewBubble }) {
               textarea.setRangeText('\n', textarea.selectionStart, textarea.selectionEnd, 'end');
               store.updateBubble({ draft: textarea.value });
             } else {
-              store.submitBubble();
+              submitBubble();
             }
           }
         }}
@@ -274,11 +321,33 @@ function Bubble({ bubble }: { bubble: ReviewBubble }) {
         </span>
         <span className="review-bubble-actions">
           {editing ? (
-            <button type="button" className="review-secondary review-danger" onClick={() => store.deleteEditedComment()}>
+            <button
+              type="button"
+              className="review-secondary review-danger"
+              onClick={() => store.deleteEditedComment()}
+            >
               Delete
             </button>
           ) : null}
-          <button type="button" className="review-send" disabled={!canSend} onClick={() => store.submitBubble()}>
+          {followed?.status === 'question' || followed?.status === 'declined' ? (
+            <button
+              type="button"
+              className="review-secondary"
+              title="Nothing more to do on this comment"
+              onClick={() => {
+                store.setStatus([followed.id], 'resolved');
+                store.closeBubble();
+              }}
+            >
+              Done
+            </button>
+          ) : null}
+          {working ? (
+            <button type="button" className="review-secondary" onClick={stopAgent}>
+              Stop
+            </button>
+          ) : null}
+          <button type="button" className="review-send" disabled={!canSend} onClick={submitBubble}>
             {!editing && mode === 'multiple' ? stackIcon : null}
             {action} <kbd>↵</kbd>
           </button>
@@ -288,79 +357,50 @@ function Bubble({ bubble }: { bubble: ReviewBubble }) {
   );
 }
 
+/** The comment as sent, then what the agent and the user said under it. */
+function CommentThread({ comment }: { comment: StackedComment }) {
+  const permissions = useAgentStore((state) => state.permissions);
+  return (
+    <div className="review-thread">
+      <div className="review-thread-entry review-thread-user">
+        <span className="review-thread-who">You</span>
+        <p>{comment.message}</p>
+      </div>
+      {(comment.thread ?? []).map((reply, index) => (
+        <div key={index} className={`review-thread-entry review-thread-${reply.from}`}>
+          <span className="review-thread-who">{reply.from === 'agent' ? 'Agent' : 'You'}</span>
+          <p>{reply.text}</p>
+        </div>
+      ))}
+      {permissionsFor(permissions, comment.id).map((request) => (
+        <PermissionPrompt key={request.requestId} request={request} />
+      ))}
+      <div className={`review-thread-state review-thread-state-${comment.status ?? 'pending'}`}>
+        {threadState(comment)}
+      </div>
+    </div>
+  );
+}
+
+function threadState(comment: StackedComment): string {
+  if (comment.error) return `Not sent: ${comment.error}`;
+  switch (comment.status) {
+    case 'sent':
+      return 'The agent is working on it…';
+    case 'resolved':
+      return '✓ Handled';
+    case 'question':
+      return 'The agent needs your answer';
+    case 'declined':
+      return '✕ Not applied';
+    default:
+      return '';
+  }
+}
+
 const stackIcon = (
   <svg className="review-send-icon" viewBox="0 0 24 24" aria-hidden="true">
     <path d="M4.75 6.75a2 2 0 0 1 2-2h8.5a2 2 0 0 1 2 2v5.5a2 2 0 0 1-2 2H10l-3.25 2.75v-2.75a2 2 0 0 1-2-2z" />
     <path d="M19.25 9.75v5.5a2 2 0 0 1-2 2v2.5l-3-2.5h-3.5" />
   </svg>
 );
-
-/** Prototype stand-in for sending: the raw data Claude would receive. */
-function SentPreview({ batch }: { batch: SentBatch }) {
-  const [copied, setCopied] = useState<string | null>(null);
-  const close = () => useReviewStore.getState().closeSent();
-  const payload = payloadObject(batch);
-  const json = JSON.stringify(payload, null, 2);
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.preventDefault();
-      event.stopPropagation();
-      close();
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, []);
-
-  const copy = (label: string, text: string) => {
-    void navigator.clipboard
-      .writeText(text)
-      .then(() => setCopied(label))
-      .catch(console.error);
-  };
-
-  const count = batch.comments.length;
-  return (
-    <div className="review-ui review-sent-backdrop" onPointerDown={(event) => event.target === event.currentTarget && close()}>
-      <div className="review-sent" role="dialog" aria-label="What Claude would receive">
-        <header className="review-sent-header">
-          <span className="review-sent-title">
-            What Claude would receive · {count} comment{count === 1 ? '' : 's'}
-          </span>
-          <span className="review-sent-badge">Prototype · nothing was sent</span>
-        </header>
-        <div className="review-sent-body">
-          <pre className="review-sent-json">{json}</pre>
-          {payload.images.length > 0 ? (
-            <div className="review-sent-images">
-              {payloadObject(batch, true).images.map((image) => (
-                <figure key={image.id}>
-                  <img src={image.data} alt="" />
-                  <figcaption>{image.id}</figcaption>
-                </figure>
-              ))}
-            </div>
-          ) : null}
-        </div>
-        <footer className="review-sent-footer">
-          {batch.fromStack ? (
-            <button type="button" className="review-secondary" onClick={() => useReviewStore.getState().restoreSent()}>
-              Undo · put back in the stack
-            </button>
-          ) : null}
-          <span className="review-sent-spacer" />
-          <button type="button" className="review-secondary" onClick={() => copy('prompt', promptText(batch))}>
-            {copied === 'prompt' ? 'Copied' : 'Copy prompt'}
-          </button>
-          <button type="button" className="review-secondary" onClick={() => copy('json', JSON.stringify(payloadObject(batch, true), null, 2))}>
-            {copied === 'json' ? 'Copied' : 'Copy JSON'}
-          </button>
-          <button type="button" className="review-send" onClick={close} autoFocus>
-            Close
-          </button>
-        </footer>
-      </div>
-    </div>
-  );
-}

@@ -1,10 +1,10 @@
 /**
  * Where stacked comments survive a restart: their text in localStorage (per
  * workspace root, outside the repository), their captures in IndexedDB (too
- * big for localStorage's few megabytes). Nothing is kept once a comment
- * leaves the stack.
+ * big for localStorage's few megabytes). Sent comments stay, with their
+ * thread, until cleared. Nothing is kept once a comment is removed.
  */
-import { stackMaxAgeMs, type ReviewTarget, type StackedComment } from './useReviewStore';
+import { stackMaxAgeMs, type CommentReply, type CommentStatus, type ReviewTarget, type StackedComment } from './useReviewStore';
 
 const commentsKey = 'carlito.review.stack';
 const dbName = 'carlito-review';
@@ -17,6 +17,9 @@ interface StoredComment {
   hasImage: boolean;
   createdAt: number;
   detached?: boolean;
+  status?: CommentStatus;
+  thread?: CommentReply[];
+  error?: string;
 }
 
 type StoredByRoot = Record<string, StoredComment[]>;
@@ -105,7 +108,12 @@ export async function loadStack(root: string): Promise<StackedComment[]> {
   } catch (error) {
     console.error('Could not read the comment captures', error);
   }
-  return fresh.map(({ hasImage: _hasImage, ...comment }) => ({ ...comment, imageDataUrl: images.get(comment.id) ?? null }));
+  return fresh.map(({ hasImage: _hasImage, ...comment }) => ({
+    ...comment,
+    // A turn cut short by the restart: its session is gone, so the comment waits to be sent again.
+    ...(comment.status === 'sent' ? { status: undefined, error: 'Carlito restarted before the agent finished.' } : {}),
+    imageDataUrl: images.get(comment.id) ?? null,
+  }));
 }
 
 /**

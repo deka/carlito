@@ -23,7 +23,23 @@ export interface ReviewTarget {
  */
 export type ReviewMode = 'off' | 'single' | 'multiple';
 
-/** A comment waiting in the stack until it is sent. */
+/**
+ * Where a comment is with the agent. Unset: waiting to be sent.
+ * - `sent`: in a turn the agent is running.
+ * - `resolved`: applied (or the turn ended without a word about it).
+ * - `question`: the agent is blocked or needs a decision; see the thread.
+ * - `declined`: the agent did not apply it, on purpose; see the thread.
+ */
+export type CommentStatus = 'sent' | 'resolved' | 'question' | 'declined';
+
+/** One message under a comment, after the comment itself. */
+export interface CommentReply {
+  from: 'agent' | 'user';
+  text: string;
+  at: number;
+}
+
+/** A comment in the Comments view: waiting to be sent, or sent and followed. */
 export interface StackedComment {
   id: string;
   target: ReviewTarget;
@@ -33,6 +49,16 @@ export interface StackedComment {
   createdAt: number;
   /** The commented lines are gone from the file: the comment can only quote its snippet. */
   detached?: boolean;
+  status?: CommentStatus;
+  /** What the agent said under the comment, and the user's answers. */
+  thread?: CommentReply[];
+  /** Why the last send failed; the comment is back to waiting. */
+  error?: string;
+}
+
+/** Waiting to be sent: never sent, or put back after a failed send. */
+export function isPending(comment: StackedComment): boolean {
+  return !comment.status;
 }
 
 export interface ReviewBubble {
@@ -50,14 +76,6 @@ export interface ReviewBubble {
   editingId?: string;
   /** The draft the bubble opened with: unchanged, the bubble holds nothing to lose. */
   initialDraft: string;
-}
-
-/** What the prototype shows instead of sending to Claude. */
-export interface SentBatch {
-  kind: 'single' | 'stack';
-  comments: StackedComment[];
-  /** The comments left the stack: they can be put back. */
-  fromStack: boolean;
 }
 
 /** Past this many stacked comments, the Comments view suggests sending or clearing. */
@@ -95,8 +113,6 @@ interface ReviewState {
   stack: StackedComment[];
   /** Workspace root the stack belongs to; null until loaded. */
   stackRoot: string | null;
-  /** Shown in the "what Claude would get" dialog. */
-  sent: SentBatch | null;
   flash: { key: number; rect: CapturePageRect } | null;
   setMode: (mode: ReviewMode) => void;
   /** Off ↔ the last mode used. */
@@ -106,19 +122,20 @@ interface ReviewState {
   openBubble: (bubble: OpenBubbleInput) => void;
   updateBubble: (patch: Partial<Pick<ReviewBubble, 'draft' | 'includeImage'>>) => void;
   closeBubble: () => void;
-  /** Enter in the bubble: save an edit, stack (multiple mode) or send (otherwise). */
-  submitBubble: () => void;
+  /** Enter in the bubble: save an edit, stack (multiple mode) or send (otherwise). Returns the comment to send now. */
+  submitBubble: () => StackedComment | undefined;
   /** Delete the stacked comment the bubble edits. */
   deleteEditedComment: () => void;
   loadStack: (root: string, comments: StackedComment[]) => void;
   updateComments: (patches: Map<string, Partial<Pick<StackedComment, 'target' | 'detached'>>>) => void;
   removeComment: (id: string) => void;
   clearStack: () => void;
-  /** Takes the comments (all when `ids` is omitted) out of the stack and shows what Claude would get. */
-  sendStack: (ids?: string[]) => void;
-  /** Puts the comments just sent back into the stack. */
-  restoreSent: () => void;
-  closeSent: () => void;
+  /** Drops the comments the agent handled (resolved or declined). */
+  clearHandled: () => void;
+  /** Sets where comments are with the agent; `error` and `status` left out are cleared. */
+  setStatus: (ids: readonly string[], status: CommentStatus | undefined, error?: string) => void;
+  /** Adds a message to a comment's thread. */
+  addReply: (id: string, reply: CommentReply) => void;
 }
 
 let nextKey = 1;
@@ -149,7 +166,6 @@ export const useReviewStore = create<ReviewState>((set, get) => ({
   bubble: null,
   stack: [],
   stackRoot: null,
-  sent: null,
   flash: null,
   setMode: (mode) => {
     if (mode !== 'off') {
@@ -207,7 +223,10 @@ export const useReviewStore = create<ReviewState>((set, get) => ({
       restoreFocus();
       return;
     }
-    set({ bubble: null, sent: { kind: 'single', comments: [comment], fromStack: false } });
+    // Sent at once, it still shows in the Comments view to follow what the agent makes of it.
+    set({ bubble: null, stack: [...stack, comment] });
+    restoreFocus();
+    return comment;
   },
   deleteEditedComment: () => {
     const id = get().bubble?.editingId;
@@ -225,30 +244,20 @@ export const useReviewStore = create<ReviewState>((set, get) => ({
     })),
   removeComment: (id) => set((state) => ({ stack: state.stack.filter((comment) => comment.id !== id) })),
   clearStack: () => set({ stack: [] }),
-  sendStack: (ids) => {
-    const { stack } = get();
-    const wanted = ids ? new Set(ids) : undefined;
-    const comments = stack.filter((comment) => !wanted || wanted.has(comment.id));
-    if (comments.length === 0) return;
-    rememberFocus();
-    set({
-      stack: stack.filter((comment) => !comments.includes(comment)),
-      sent: { kind: 'stack', comments, fromStack: true },
-    });
+  clearHandled: () =>
+    set((state) => ({ stack: state.stack.filter((comment) => comment.status !== 'resolved' && comment.status !== 'declined') })),
+  setStatus: (ids, status, error) => {
+    const wanted = new Set(ids);
+    set((state) => ({
+      stack: state.stack.map((comment) => (wanted.has(comment.id) ? { ...comment, status, error } : comment)),
+    }));
   },
-  restoreSent: () => {
-    const { sent, stack } = get();
-    if (!sent?.fromStack) return;
-    const present = new Set(stack.map((comment) => comment.id));
-    const restored = sent.comments.filter((comment) => !present.has(comment.id));
-    const merged = [...stack, ...restored].sort((a, b) => a.createdAt - b.createdAt);
-    set({ stack: merged, sent: null });
-    restoreFocus();
-  },
-  closeSent: () => {
-    set({ sent: null });
-    restoreFocus();
-  },
+  addReply: (id, reply) =>
+    set((state) => ({
+      stack: state.stack.map((comment) =>
+        comment.id === id ? { ...comment, thread: [...(comment.thread ?? []), reply] } : comment,
+      ),
+    })),
 }));
 
 /** True when the open bubble holds a note that closing it would lose. */

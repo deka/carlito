@@ -36,6 +36,20 @@ function trackedRange(model: monaco.editor.ITextModel, comment: StackedComment):
   return { startLineNumber: startLine, startColumn: 1, endLineNumber: endLine, endColumn: model.getLineMaxColumn(endLine) };
 }
 
+/** The gutter icon's tooltip: where the comment is with the agent, and the last word under it. */
+function glyphHover(comment: StackedComment): string {
+  const heading: Record<NonNullable<StackedComment['status']>, string> = {
+    sent: '**Sent to the agent** — working on it',
+    resolved: '**Handled by the agent** — click to follow up',
+    question: '**The agent needs you** — click to answer',
+    declined: '**Not applied by the agent** — click to follow up',
+  };
+  const last = comment.thread?.at(-1);
+  const parts = [comment.status ? heading[comment.status] : '**Comment for the agent** — click to edit', comment.message];
+  if (last) parts.push(`${last.from === 'agent' ? 'Agent' : 'You'}: ${last.text}`);
+  return parts.join('\n\n');
+}
+
 /** Re-creates the tracking ranges and gutter icons from the store's lines. */
 function redraw(model: monaco.editor.ITextModel, entry: ModelAnchors): void {
   const comments = commentsFor(entry.path);
@@ -56,8 +70,8 @@ function redraw(model: monaco.editor.ITextModel, entry: ModelAnchors): void {
     tracked.map(({ comment, range }) => ({
       range: { startLineNumber: range.startLineNumber, startColumn: 1, endLineNumber: range.startLineNumber, endColumn: 1 },
       options: {
-        glyphMarginClassName: 'review-glyph',
-        glyphMarginHoverMessage: { value: `**Comment for Claude** — click to edit\n\n${comment.message}` },
+        glyphMarginClassName: comment.status ? `review-glyph review-glyph-${comment.status}` : 'review-glyph',
+        glyphMarginHoverMessage: { value: glyphHover(comment) },
         stickiness: monaco.editor.TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges,
       },
     })),
