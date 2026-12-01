@@ -55,6 +55,7 @@ import type {
   LspStartOptions,
   LspStartResult,
 } from '@shared/lsp-types';
+import type { SpeechTranscribeResult } from '@shared/speech-types';
 import type { UpdateState } from '@shared/update-types';
 import type {
   TerminalCreateRequest,
@@ -232,6 +233,11 @@ export const api = Object.freeze({
       on<string>(IPC.agentPermissionClosed, cb),
     answerPermission: (answer: AgentPermissionAnswer) =>
       ipcRenderer.invoke(IPC.agentPermissionAnswer, answer) as Promise<void>,
+  },
+  speech: {
+    /** Runs the speech-to-text program from the settings on a 16 kHz mono WAV. */
+    transcribe: (wav: Uint8Array) =>
+      ipcRenderer.invoke(IPC.speechTranscribe, { wav }) as Promise<SpeechTranscribeResult>,
   },
   terminal: {
     create: (request: TerminalCreateRequest) =>

@@ -12,6 +12,8 @@ import { stopAgent } from './agentSend';
 import { PermissionPrompt } from './PermissionPrompt';
 import { finishCapture, installReviewSelectionListeners, submitBubble } from './reviewController';
 import { installStackSync } from './stackSync';
+import { joinDictated, startRecording, type Recording } from './dictation';
+import { useSettingsStore } from '../store/useSettingsStore';
 import {
   hasReviewDraft,
   useReviewStore,
@@ -159,6 +161,9 @@ function Bubble({ bubble }: { bubble: ReviewBubble }) {
   const [, setWindowSize] = useState(0);
   const { left, top, width, maxHeight } = bubbleLayout(bubble.rect, height);
   const { target } = bubble;
+  const dictation = useDictation(textareaRef);
+  const dictationRef = useRef(dictation);
+  dictationRef.current = dictation;
 
   // Re-place the bubble whenever its height changes (Text/Image switch, image decoded, note grows) or the window resizes.
   useLayoutEffect(() => {
@@ -180,6 +185,7 @@ function Bubble({ bubble }: { bubble: ReviewBubble }) {
     // A press outside closes an empty bubble; one holding a note waits for Enter or Escape.
     const onPointerDown = (event: PointerEvent) => {
       if (ref.current?.contains(event.target as Node)) return;
+      if (dictationRef.current.state !== 'idle') return;
       if (!hasReviewDraft()) useReviewStore.getState().closeBubble();
     };
     // Escape closes the bubble wherever focus is (note field, Text/Image switch, send button…).
@@ -187,7 +193,9 @@ function Bubble({ bubble }: { bubble: ReviewBubble }) {
       if (event.key !== 'Escape' || event.isComposing) return;
       event.preventDefault();
       event.stopPropagation();
-      useReviewStore.getState().closeBubble();
+      // A first Escape drops the dictation in progress; the next one closes the bubble.
+      if (dictationRef.current.state !== 'idle') dictationRef.current.cancel();
+      else useReviewStore.getState().closeBubble();
     };
     document.addEventListener('pointerdown', onPointerDown, true);
     window.addEventListener('keydown', onKeyDown, true);
@@ -207,7 +215,8 @@ function Bubble({ bubble }: { bubble: ReviewBubble }) {
       : undefined,
   );
   const working = followed?.status === 'sent';
-  const canSend = bubble.draft.trim().length > 0 && !working;
+  const canSend = bubble.draft.trim().length > 0 && !working && dictation.state === 'idle';
+  const canDictate = useSettingsStore((state) => state.config.speech !== null) && !working;
   const editing = Boolean(bubble.editingId);
   const action = followed
     ? 'Reply'
@@ -304,7 +313,12 @@ function Bubble({ bubble }: { bubble: ReviewBubble }) {
             store.closeBubble();
           } else if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
             event.preventDefault();
-            if (event.altKey) {
+            if (dictation.state === 'recording') {
+              // Enter while talking ends the dictation, it does not send yet.
+              dictation.toggle();
+            } else if (dictation.state === 'transcribing') {
+              // Wait for the text before sending.
+            } else if (event.altKey) {
               // Alt+Enter adds a line (a textarea does not do it by itself).
               const textarea = event.currentTarget;
               textarea.setRangeText('\n', textarea.selectionStart, textarea.selectionEnd, 'end');
@@ -316,10 +330,36 @@ function Bubble({ bubble }: { bubble: ReviewBubble }) {
         }}
       />
       <div className="review-bubble-footer">
-        <span>
-          <kbd>Alt</kbd>+<kbd>Enter</kbd> new line · <kbd>Esc</kbd> close
-        </span>
+        {dictation.state === 'recording' ? (
+          <span className="review-dictation-state">
+            Listening… <kbd>Enter</kbd> done · <kbd>Esc</kbd> cancel
+          </span>
+        ) : dictation.state === 'transcribing' ? (
+          <span className="review-dictation-state">Transcribing…</span>
+        ) : dictation.error ? (
+          <span className="review-dictation-error" title={dictation.error}>
+            Dictation failed: {dictation.error}
+          </span>
+        ) : (
+          <span>
+            <kbd>Alt</kbd>+<kbd>Enter</kbd> new line · <kbd>Esc</kbd> close
+          </span>
+        )}
         <span className="review-bubble-actions">
+          {canDictate ? (
+            <button
+              type="button"
+              className={`review-secondary review-mic${dictation.state === 'idle' ? '' : ` review-mic-${dictation.state}`}`}
+              disabled={dictation.state === 'transcribing'}
+              aria-pressed={dictation.state === 'recording'}
+              title={dictation.state === 'recording' ? 'Stop and transcribe' : 'Dictate'}
+              aria-label={dictation.state === 'recording' ? 'Stop and transcribe' : 'Dictate'}
+              onMouseDown={(event) => event.preventDefault() /* keep the caret in the note */}
+              onClick={dictation.toggle}
+            >
+              {micIcon}
+            </button>
+          ) : null}
           {editing ? (
             <button
               type="button"
@@ -356,6 +396,112 @@ function Bubble({ bubble }: { bubble: ReviewBubble }) {
     </div>
   );
 }
+
+type DictationState = 'idle' | 'recording' | 'transcribing';
+
+/**
+ * Microphone → speech-to-text program → text inserted at the caret of the note.
+ * Unmounting (bubble closed or sent) drops any recording or pending result.
+ */
+function useDictation(textareaRef: { current: HTMLTextAreaElement | null }) {
+  const [state, setState] = useState<DictationState>('idle');
+  const [error, setError] = useState<string | null>(null);
+  const recording = useRef<Recording | null>(null);
+  // Bumped by cancel and unmount so a late transcription is ignored.
+  const generation = useRef(0);
+
+  useEffect(
+    () => () => {
+      generation.current++;
+      recording.current?.cancel();
+      recording.current = null;
+    },
+    [],
+  );
+
+  const insert = (text: string) => {
+    const textarea = textareaRef.current;
+    if (!textarea || !text) return;
+    const start = textarea.selectionStart;
+    textarea.setRangeText(
+      joinDictated(textarea.value.slice(0, start), text),
+      start,
+      textarea.selectionEnd,
+      'end',
+    );
+    useReviewStore.getState().updateBubble({ draft: textarea.value });
+    textarea.focus();
+  };
+
+  const fail = (reason: unknown) => {
+    setError(reason instanceof Error ? reason.message : String(reason));
+    setState('idle');
+  };
+
+  const begin = async (run: number) => {
+    setError(null);
+    setState('recording');
+    try {
+      const started = await startRecording();
+      if (run !== generation.current) {
+        started.cancel();
+        return;
+      }
+      recording.current = started;
+    } catch (reason) {
+      if (run !== generation.current) return;
+      fail(
+        reason instanceof DOMException && reason.name === 'NotAllowedError'
+          ? 'microphone access denied'
+          : reason,
+      );
+    }
+  };
+
+  const finish = async (run: number) => {
+    const current = recording.current;
+    recording.current = null;
+    if (!current) return;
+    setState('transcribing');
+    try {
+      const wav = await current.stop();
+      if (run !== generation.current) return;
+      const result = await window.api.speech.transcribe(wav);
+      if (run !== generation.current) return;
+      if (!result.ok) throw new Error(result.error);
+      if (!result.text) throw new Error('no speech recognized');
+      setState('idle');
+      insert(result.text);
+    } catch (reason) {
+      if (run === generation.current) fail(reason);
+    }
+  };
+
+  return {
+    state,
+    error,
+    toggle: () => {
+      const run = generation.current;
+      if (state === 'idle') void begin(run);
+      // The microphone may still be opening: wait for it rather than lose the click.
+      else if (state === 'recording' && recording.current) void finish(run);
+    },
+    cancel: () => {
+      generation.current++;
+      recording.current?.cancel();
+      recording.current = null;
+      setState('idle');
+      textareaRef.current?.focus();
+    },
+  };
+}
+
+const micIcon = (
+  <svg className="review-send-icon" viewBox="0 0 24 24" aria-hidden="true">
+    <rect x="9" y="3.75" width="6" height="11" rx="3" />
+    <path d="M5.75 11.25a6.25 6.25 0 0 0 12.5 0M12 17.5v2.75" />
+  </svg>
+);
 
 /** The comment as sent, then what the agent and the user said under it. */
 function CommentThread({ comment }: { comment: StackedComment }) {

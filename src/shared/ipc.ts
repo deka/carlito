@@ -74,6 +74,7 @@ export const IPC = {
   /** Main → renderer: the request is answered or gone (turn stopped, agent exited). */
   agentPermissionClosed: 'agent:permissionClosed',
   agentPermissionAnswer: 'agent:permissionAnswer',
+  speechTranscribe: 'speech:transcribe',
   terminalCreate: 'terminal:create',
   terminalWrite: 'terminal:write',
   terminalResize: 'terminal:resize',

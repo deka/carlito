@@ -4,6 +4,7 @@ import {
   defaultUserConfig,
   type CarloAgentConfig,
   type CarloAgentPermissions,
+  type CarloSpeechConfig,
   type CarloThemeId,
   type CarloUserConfig,
 } from '@shared/app-config';
@@ -20,6 +21,15 @@ function agentFromCommandLine(line: string, previous: CarloAgentConfig | null, p
   return { command, args, env: previous?.env ?? {}, permissions };
 }
 
+function speechCommandLine(speech: CarloSpeechConfig | null): string {
+  return speech ? [speech.command, ...speech.args].join(' ') : '';
+}
+
+function speechFromCommandLine(line: string): CarloSpeechConfig | null {
+  const [command, ...args] = line.trim().split(/\s+/).filter(Boolean);
+  return command ? { command, args } : null;
+}
+
 export function SettingsPanel() {
   const config = useSettingsStore((state) => state.config);
   const configPath = useSettingsStore((state) => state.configPath);
@@ -30,6 +40,7 @@ export function SettingsPanel() {
   const [draft, setDraft] = useState<CarloUserConfig>(config);
   const [agentLine, setAgentLine] = useState(() => agentCommandLine(config.agent));
   const [agentPermissions, setAgentPermissions] = useState<CarloAgentPermissions>(config.agent?.permissions ?? 'allow-all');
+  const [speechLine, setSpeechLine] = useState(() => speechCommandLine(config.speech));
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
@@ -37,6 +48,7 @@ export function SettingsPanel() {
     setDraft(config);
     setAgentLine(agentCommandLine(config.agent));
     setAgentPermissions(config.agent?.permissions ?? 'allow-all');
+    setSpeechLine(speechCommandLine(config.speech));
   }, [config, isOpen]);
 
   if (!isOpen) return null;
@@ -44,7 +56,13 @@ export function SettingsPanel() {
   async function save(): Promise<void> {
     setIsSaving(true);
     try {
-      await saveSettings({ ...draft, agent: agentFromCommandLine(agentLine, draft.agent, agentPermissions) });
+      await saveSettings({
+        ...draft,
+        agent: agentFromCommandLine(agentLine, draft.agent, agentPermissions),
+        // An untouched line keeps the args as written in the config file (they may hold spaces).
+        speech:
+          speechLine === speechCommandLine(draft.speech) ? draft.speech : speechFromCommandLine(speechLine),
+      });
       closeSettings();
     } catch (error) {
       console.error(error);
@@ -58,6 +76,7 @@ export function SettingsPanel() {
     setDraft(defaultUserConfig());
     setAgentLine('');
     setAgentPermissions('allow-all');
+    setSpeechLine('');
   }
 
   return (
@@ -247,6 +266,22 @@ export function SettingsPanel() {
         </label>
 
         <p className="settings-path">Comments are sent to this agent; without one, commenting is off.</p>
+
+        <label className="settings-field">
+          <span>Dictation command (speech to text)</span>
+          <input
+            disabled={isLoading || isSaving}
+            onChange={(event) => setSpeechLine(event.target.value)}
+            placeholder="e.g. sherpa-onnx-offline … (gets a WAV file, prints the text)"
+            spellCheck={false}
+            value={speechLine}
+          />
+        </label>
+
+        <p className="settings-path">
+          Adds a microphone button to comments. The recording is passed as a WAV file, at{' '}
+          <code>{'{file}'}</code> or at the end.
+        </p>
 
         {configPath ? <p className="settings-path">Config file: {configPath}</p> : null}
 

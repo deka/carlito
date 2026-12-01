@@ -27,6 +27,16 @@ export interface CarloAgentConfig {
   permissions: CarloAgentPermissions;
 }
 
+/**
+ * A local speech-to-text program for dictating comments, e.g. sherpa-onnx with Parakeet.
+ * It gets a 16 kHz mono WAV file (where `{file}` appears in `args`, else as the last
+ * argument) and prints the text on stdout, plain or as a JSON line with a `text` field.
+ */
+export interface CarloSpeechConfig {
+  command: string;
+  args: string[];
+}
+
 export interface CarloUserConfig {
   theme: CarloThemeId;
   mainView: {
@@ -46,6 +56,8 @@ export interface CarloUserConfig {
   };
   /** The agent review comments are sent to; null turns commenting off. */
   agent: CarloAgentConfig | null;
+  /** The program comments are dictated through; null hides the microphone button. */
+  speech: CarloSpeechConfig | null;
 }
 
 export function defaultUserConfig(): CarloUserConfig {
@@ -68,6 +80,7 @@ export function defaultUserConfig(): CarloUserConfig {
       checkAutomatically: true,
     },
     agent: null,
+    speech: null,
   };
 }
 
@@ -95,6 +108,14 @@ function agentValue(value: unknown): CarloAgentConfig | null {
     for (const [key, entry] of Object.entries(agent.env)) if (typeof entry === 'string') env[key] = entry;
   }
   return { command: agent.command.trim(), args, env, permissions: agent.permissions === 'ask' ? 'ask' : 'allow-all' };
+}
+
+function speechValue(value: unknown): CarloSpeechConfig | null {
+  if (!value || typeof value !== 'object') return null;
+  const speech = value as Partial<Record<keyof CarloSpeechConfig, unknown>>;
+  if (typeof speech.command !== 'string' || speech.command.trim().length === 0) return null;
+  const args = Array.isArray(speech.args) ? speech.args.filter((arg): arg is string => typeof arg === 'string') : [];
+  return { command: speech.command.trim(), args };
 }
 
 function themeIdValue(value: unknown, fallback: CarloThemeId): CarloThemeId {
@@ -130,5 +151,6 @@ export function mergeUserConfig(
       ),
     },
     agent: config?.agent === undefined ? defaults.agent : agentValue(config.agent),
+    speech: config?.speech === undefined ? defaults.speech : speechValue(config.speech),
   };
 }

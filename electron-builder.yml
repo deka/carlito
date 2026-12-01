@@ -15,6 +15,8 @@ asarUnpack:
 mac:
   target:
     - zip
+  extendInfo:
+    NSMicrophoneUsageDescription: Carlito records your voice when you dictate a comment.
 linux:
   target:
     - deb
