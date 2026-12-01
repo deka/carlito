@@ -1,0 +1,31 @@
+# Carlito
+
+> Carlito is a free, open-source (MIT) AI-assisted workspace for Linux. Open a folder, work with the AI agent you already use (Claude Code, Codex, Gemini CLI, OpenCode or any agent compatible with the Agent Client Protocol, ACP), see the real result in previews, and see every change the AI made. Tagline: "Everything you need, nothing in the way."
+
+Carlito is for people who build with AI, not only developers: websites, documents, apps. It keeps the useful part of a code editor and leaves the rest out: no chat window, no extension marketplace, no account, no telemetry.
+
+Main features:
+
+- Works with your AI: Claude Code, Codex, Gemini CLI, OpenCode and any ACP-compatible agent; any command-line agent also runs in the built-in terminal.
+- Comment anything: select text or code, or press Ctrl+Alt+C to frame any area of the screen, write or speak a comment, and the agent receives it with exactly what you pointed at.
+- Offline, private dictation: speech recognition runs locally (for example sherpa-onnx with the Parakeet model); nothing you say leaves your computer.
+- See the real thing: previews for Markdown, web pages, PDFs and images, plus a rich Markdown editor.
+- See what changed: every change is marked; save a version and share it from the window.
+- Built-in terminal, quick open, search and replace across the folder, one window per project, automatic updates (.deb).
+
+Install: download the .deb from the latest GitHub release and run `sudo apt install ./carlito_<version>_amd64.deb`, then launch `carlito` or `carlito <folder>`. To connect an agent, open settings (Ctrl+,) and set "Agent command (ACP)", for example `claude-agent-acp`, `codex-acp` or `opencode acp`.
+
+## Docs
+
+- [Guide](https://deka.github.io/carlito/guide.html): install, connect your AI agent, comment, offline dictation setup, keyboard shortcuts
+- [Home page](https://deka.github.io/carlito/): overview and features
+
+## Project
+
+- [Source code on GitHub](https://github.com/deka/carlito): MIT license
+- [Latest release](https://github.com/deka/carlito/releases/latest): Linux downloads (.deb, .tar.gz)
+
+## Optional
+
+- [Guide en français](https://deka.github.io/carlito/fr/guide.html)
+- [Guía en español](https://deka.github.io/carlito/es/guide.html)

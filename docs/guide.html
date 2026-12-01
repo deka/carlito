@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guide: install and set up Carlito — Carlito</title>
+<meta name="description" content="Install Carlito on Linux, connect Claude Code, Codex, Gemini CLI or OpenCode, comment your work, set up offline dictation, and every keyboard shortcut.">
+<link rel="canonical" href="https://deka.github.io/carlito/guide.html">
+<link rel="alternate" hreflang="en" href="https://deka.github.io/carlito/guide.html">
+<link rel="alternate" hreflang="fr" href="https://deka.github.io/carlito/fr/guide.html">
+<link rel="alternate" hreflang="es" href="https://deka.github.io/carlito/es/guide.html">
+<link rel="alternate" hreflang="x-default" href="https://deka.github.io/carlito/guide.html">
+<meta name="theme-color" content="#1f232b">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Carlito">
+<meta property="og:url" content="https://deka.github.io/carlito/guide.html">
+<meta property="og:title" content="Guide: install and set up Carlito — Carlito">
+<meta property="og:description" content="Install Carlito on Linux, connect Claude Code, Codex, Gemini CLI or OpenCode, comment your work, set up offline dictation, and every keyboard shortcut.">
+<meta property="og:image" content="https://deka.github.io/carlito/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Carlito — Everything you need, nothing in the way.">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="fr_FR">
+<meta property="og:locale:alternate" content="es_ES">
+<meta name="twitter:card" content="summary_large_image">
+<script src="lang.js"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="logo" href="./"><span class="logo-mark">C</span>Carlito</a>
+    <ul>
+      <li><a href="./">Home</a></li>
+      <li><a href="guide.html" aria-current="page" style="color: var(--fg);">Guide</a></li>
+      <li><a href="https://github.com/deka/carlito">GitHub</a></li>
+    </ul>
+    <div class="nav-right">
+      <a class="btn-star" href="https://github.com/deka/carlito" aria-label="Star Carlito on GitHub"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.75.75 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Z"/></svg><span>Star</span><span class="star-count" hidden></span></a>
+      <a class="btn btn-primary" href="https://github.com/deka/carlito/releases/latest" style="padding: 8px 16px; font-size: 14px;">Download</a>
+    </div>
+  </div>
+</nav>
+
+<div class="wrap guide">
+<aside class="toc">
+<a href="#install">Install</a>
+<a href="#agent">Connect your agent</a>
+<a href="#comment">Comment</a>
+<a href="#dictation">Dictation</a>
+<a href="#shortcuts">Keyboard shortcuts</a>
+</aside>
+<main class="prose">
+<h1>Carlito guide</h1>
+<p class="sub" style="margin-bottom: 0;">Everything you need to get started: install, connect your agent, then comment your way through your work.</p>
+
+<h2 id="install">Install</h2>
+<p>Download the latest package from the <a href="https://github.com/deka/carlito/releases/latest">releases page</a>. Carlito runs on Linux.</p>
+<h3>Debian / Ubuntu</h3><pre><code>sudo apt install ./carlito_&lt;version&gt;_amd64.deb</code></pre>
+<p>Installed this way, Carlito checks for new versions and updates itself.</p>
+<h3>Other Linux distributions</h3><pre><code>tar xzf carlito-&lt;version&gt;.tar.gz
+./carlito-&lt;version&gt;/carlito</code></pre>
+<h3>Start it</h3><p>From the applications menu, or from a terminal:</p>
+<pre><code>carlito            # open the current folder
+carlito ~/project  # open a folder</code></pre>
+<p>Running <code>carlito</code> again opens another window; each window has its own folder.</p>
+
+<h2 id="agent">Connect your agent</h2>
+<p>Comments are sent to an AI agent that Carlito starts for you, in the background. Until an agent is set, commenting stays off.</p>
+<ol><li>Install the ACP version of your agent, following its own documentation: for example <code>claude-agent-acp</code> for Claude, <code>codex-acp</code> for Codex, or OpenCode with <code>opencode acp</code>.</li>
+<li>Open the settings with <kbd>Ctrl</kbd>+<kbd>,</kbd>.</li>
+<li>In <strong>Agent command (ACP)</strong>, type the command, for example <code>claude-agent-acp</code>.</li>
+<li>Choose the <strong>Agent permissions</strong>: <em>Allow everything</em> lets the agent work freely; <em>Ask under the comment</em> shows each request under your comment for you to accept or refuse.</li>
+<li>Click <strong>Save changes</strong>.</li></ol>
+<div class="note">This agent is separate from anything you run in the built-in terminal: it only receives your comments.</div>
+
+<h2 id="comment">Comment</h2>
+<h3>Select and comment</h3><p>Select text or code in a file or in a Markdown preview: a bubble opens. Write what you want and press <kbd>Enter</kbd>.</p>
+<h3>Comment any area of the screen</h3><p>Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>C</kbd> and drag over an image, a diagram, a rendered page… anything you can see.</p>
+<h3>Single or Multiple</h3><p>In the <strong>Comments</strong> view, choose how selections behave:</p>
+<ul><li><strong>Single</strong>: each comment is sent right away.</li><li><strong>Multiple</strong>: comments pile up in the view, then you send them all together.</li><li><strong>Off</strong>: selecting does nothing; <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>C</kbd> still comments once.</li></ul>
+<p><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd> switches commenting off and back to your last mode.</p>
+<h3>Follow what happens</h3><ul><li><strong>✓</strong> the agent handled the comment. Handled comments stay greyed until you clear them.</li><li><strong>?</strong> the agent needs you: its question shows right under your comment.</li></ul>
+
+<h2 id="dictation">Dictation</h2>
+<p>Comments can be spoken instead of typed. Carlito does not ship a speech model: it uses one you install, and everything stays on your machine. We recommend <a href="https://github.com/k2-fsa/sherpa-onnx">sherpa-onnx</a> with NVIDIA's Parakeet v3 model: 25 European languages, punctuation included, fast on a regular processor (about 750 MB).</p>
+<h3>1. Install it</h3><pre><code>mkdir -p ~/.local/share/sherpa-onnx ~/.local/bin
+cd ~/.local/share/sherpa-onnx
+curl -L https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-v2.0.3-linux-x64-shared-no-tts.tar.bz2 | tar xj
+curl -L https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2 | tar xj
+ln -sf "$PWD/sherpa-onnx-v2.0.3-linux-x64-shared-no-tts/bin/sherpa-onnx-offline" ~/.local/bin/
+ln -sfn "$PWD/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8" parakeet-v3</code></pre>
+<h3>2. Check that it works</h3><p>It should print a line containing a French sentence:</p><pre><code>cd ~/.local/share/sherpa-onnx/parakeet-v3
+~/.local/bin/sherpa-onnx-offline --encoder=encoder.int8.onnx --decoder=decoder.int8.onnx --joiner=joiner.int8.onnx --tokens=tokens.txt --model-type=nemo_transducer test_wavs/fr.wav 2>/dev/null</code></pre>
+<h3>3. Connect it to Carlito</h3><p>Open the settings (<kbd>Ctrl</kbd>+<kbd>,</kbd>) and paste this as the <strong>Dictation command</strong>:</p><pre><code>~/.local/bin/sherpa-onnx-offline --encoder=~/.local/share/sherpa-onnx/parakeet-v3/encoder.int8.onnx --decoder=~/.local/share/sherpa-onnx/parakeet-v3/decoder.int8.onnx --joiner=~/.local/share/sherpa-onnx/parakeet-v3/joiner.int8.onnx --tokens=~/.local/share/sherpa-onnx/parakeet-v3/tokens.txt --model-type=nemo_transducer</code></pre>
+<p>A microphone button now shows in the comment bubble. Click it and speak, then click it again or press <kbd>Enter</kbd>: the text lands in the comment for you to read before sending. <kbd>Esc</kbd> drops the recording.</p>
+<div class="note">Any other speech-to-text program works too: Carlito gives it a WAV file (at <code>{file}</code> in the command, or at the end) and takes the text it prints.</div>
+
+<h2 id="shortcuts">Keyboard shortcuts</h2>
+<p>In a terminal, keys go to the shell (<kbd>Ctrl</kbd>+<kbd>C</kbd>, <kbd>Ctrl</kbd>+<kbd>W</kbd>, <kbd>Ctrl</kbd>+<kbd>P</kbd>…); only <kbd>Ctrl</kbd>+<kbd>Shift</kbd> and <kbd>Ctrl</kbd>+<kbd>Alt</kbd> shortcuts reach Carlito. Copy and paste there with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd>, or right-click.</p>
+<table>
+<thead><tr><th>Shortcut</th><th>Action</th></tr></thead>
+<tbody>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>C</kbd></td><td>Comment the selection or any area of the screen</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd></td><td>Turn comment mode on / off</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd></td><td>Command palette</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>P</kbd></td><td>Quick open a file</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>Open folder</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>N</kbd> / <kbd>Ctrl</kbd>+<kbd>O</kbd></td><td>New file / open file</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> / <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>S</kbd></td><td>Save / save as / save all</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>W</kbd></td><td>Close tab</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd></td><td>New terminal</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd></td><td>Show / hide the explorer</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>H</kbd></td><td>Find / replace in files</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd></td><td>Source Control (what changed)</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd></td><td>Show / hide problems</td></tr>
+<tr><td><kbd>F8</kbd> / <kbd>Shift</kbd>+<kbd>F8</kbd></td><td>Next / previous problem</td></tr>
+<tr><td><kbd>F12</kbd> / <kbd>Alt</kbd>+<kbd>F12</kbd></td><td>Go to / peek definition</td></tr>
+<tr><td><kbd>Shift</kbd>+<kbd>F12</kbd></td><td>Find references</td></tr>
+<tr><td><kbd>F2</kbd></td><td>Rename symbol</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>.</kbd></td><td>Quick fix</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Space</kbd></td><td>Show suggestions</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>[</kbd> / <kbd>Ctrl</kbd>+<kbd>]</kbd></td><td>Go back / forward</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Right</kbd> / <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Down</kbd></td><td>Split editor right / down</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>V</kbd></td><td>Toggle preview (Markdown, SVG, HTML)</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd></td><td>Markdown preview to the side</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>,</kbd></td><td>Settings</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>=</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd> / <kbd>Ctrl</kbd>+<kbd>0</kbd></td><td>Zoom in / out / reset</td></tr>
+</tbody>
+</table>
+</main>
+</div>
+
+<footer>
+  <div class="wrap">
+    <span>Carlito · Open source</span>
+    <span>Thanks to <a href="https://github.com/rumpl">@rumpl</a> for creating <a href="https://github.com/rumpl/carlo">Carlo</a>, which made Carlito possible.</span>
+  </div>
+</footer>
+
+<script src="site.js"></script>
+</body>
+</html>

@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guía: instalar y configurar Carlito — Carlito</title>
+<meta name="description" content="Instala Carlito en Linux, conecta Claude Code, Codex, Gemini CLI u OpenCode, comenta tu trabajo, configura el dictado sin conexión y todos los atajos de teclado.">
+<link rel="canonical" href="https://deka.github.io/carlito/es/guide.html">
+<link rel="alternate" hreflang="en" href="https://deka.github.io/carlito/guide.html">
+<link rel="alternate" hreflang="fr" href="https://deka.github.io/carlito/fr/guide.html">
+<link rel="alternate" hreflang="es" href="https://deka.github.io/carlito/es/guide.html">
+<link rel="alternate" hreflang="x-default" href="https://deka.github.io/carlito/guide.html">
+<meta name="theme-color" content="#1f232b">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Carlito">
+<meta property="og:url" content="https://deka.github.io/carlito/es/guide.html">
+<meta property="og:title" content="Guía: instalar y configurar Carlito — Carlito">
+<meta property="og:description" content="Instala Carlito en Linux, conecta Claude Code, Codex, Gemini CLI u OpenCode, comenta tu trabajo, configura el dictado sin conexión y todos los atajos de teclado.">
+<meta property="og:image" content="https://deka.github.io/carlito/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Carlito — Everything you need, nothing in the way.">
+<meta property="og:locale" content="es_ES">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:locale:alternate" content="fr_FR">
+<meta name="twitter:card" content="summary_large_image">
+<script src="../lang.js"></script>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="logo" href="./"><span class="logo-mark">C</span>Carlito</a>
+    <ul>
+      <li><a href="./">Inicio</a></li>
+      <li><a href="guide.html" aria-current="page" style="color: var(--fg);">Guía</a></li>
+      <li><a href="https://github.com/deka/carlito">GitHub</a></li>
+    </ul>
+    <div class="nav-right">
+      <a class="btn-star" href="https://github.com/deka/carlito" aria-label="Dale una estrella a Carlito en GitHub"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.75.75 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Z"/></svg><span>Star</span><span class="star-count" hidden></span></a>
+      <a class="btn btn-primary" href="https://github.com/deka/carlito/releases/latest" style="padding: 8px 16px; font-size: 14px;">Descargar</a>
+    </div>
+  </div>
+</nav>
+
+<div class="wrap guide">
+<aside class="toc">
+<a href="#install">Instalación</a>
+<a href="#agent">Conecta tu agente</a>
+<a href="#comment">Comentar</a>
+<a href="#dictation">Dictado</a>
+<a href="#shortcuts">Atajos de teclado</a>
+</aside>
+<main class="prose">
+<h1>Guía de Carlito</h1>
+<p class="sub" style="margin-bottom: 0;">Todo lo que necesitas para empezar: instala, conecta tu agente y comenta tu trabajo.</p>
+
+<h2 id="install">Instalación</h2>
+<p>Descarga la última versión desde la <a href="https://github.com/deka/carlito/releases/latest">página de releases</a>. Carlito funciona en Linux.</p>
+<h3>Debian / Ubuntu</h3><pre><code>sudo apt install ./carlito_&lt;version&gt;_amd64.deb</code></pre>
+<p>Instalado así, Carlito busca nuevas versiones y se actualiza solo.</p>
+<h3>Otras distribuciones Linux</h3><pre><code>tar xzf carlito-&lt;version&gt;.tar.gz
+./carlito-&lt;version&gt;/carlito</code></pre>
+<h3>Ábrelo</h3><p>Desde el menú de aplicaciones, o desde un terminal:</p>
+<pre><code>carlito                # abrir la carpeta actual
+carlito ~/mi-proyecto  # abrir una carpeta</code></pre>
+<p>Volver a ejecutar <code>carlito</code> abre otra ventana; cada ventana tiene su propia carpeta.</p>
+
+<h2 id="agent">Conecta tu agente</h2>
+<p>Los comentarios se envían a un agente de IA que Carlito inicia por ti, en segundo plano. Mientras no haya un agente configurado, los comentarios están desactivados.</p>
+<ol><li>Instala la versión ACP de tu agente siguiendo su propia documentación: por ejemplo <code>claude-agent-acp</code> para Claude, <code>codex-acp</code> para Codex, u OpenCode con <code>opencode acp</code>.</li>
+<li>Abre los ajustes con <kbd>Ctrl</kbd>+<kbd>,</kbd>.</li>
+<li>En <strong>Agent command (ACP)</strong>, escribe el comando, por ejemplo <code>claude-agent-acp</code>.</li>
+<li>Elige los <strong>Agent permissions</strong>: <em>Allow everything</em> deja trabajar al agente libremente; <em>Ask under the comment</em> muestra cada solicitud bajo tu comentario para que la aceptes o la rechaces.</li>
+<li>Haz clic en <strong>Save changes</strong>.</li></ol>
+<div class="note">Este agente es independiente de lo que ejecutes en el terminal integrado: solo recibe tus comentarios.</div>
+
+<h2 id="comment">Comentar</h2>
+<h3>Selecciona y comenta</h3><p>Selecciona texto o código en un archivo o en una vista previa de Markdown: se abre una burbuja. Escribe lo que quieres y pulsa <kbd>Enter</kbd>.</p>
+<h3>Comenta cualquier zona de la pantalla</h3><p>Pulsa <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>C</kbd> y enmarca una imagen, un diagrama, una página… cualquier cosa que veas.</p>
+<h3>Single o Multiple</h3><p>En la vista <strong>Comments</strong>, elige qué hacen las selecciones:</p>
+<ul><li><strong>Single</strong>: cada comentario se envía al momento.</li><li><strong>Multiple</strong>: los comentarios se acumulan en la vista y luego los envías todos juntos.</li><li><strong>Off</strong>: seleccionar no hace nada; <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>C</kbd> sigue comentando una vez.</li></ul>
+<p><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd> desactiva los comentarios y vuelve a tu último modo.</p>
+<h3>Sigue lo que pasa</h3><ul><li><strong>✓</strong> el agente ha atendido el comentario. Los comentarios atendidos quedan en gris hasta que los borres.</li><li><strong>?</strong> el agente te necesita: su pregunta aparece justo debajo de tu comentario.</li></ul>
+
+<h2 id="dictation">Dictado</h2>
+<p>Los comentarios se pueden dictar en lugar de escribir. Carlito no incluye un modelo de voz: usa el que tú instales, y todo se queda en tu equipo. Recomendamos <a href="https://github.com/k2-fsa/sherpa-onnx">sherpa-onnx</a> con el modelo Parakeet v3 de NVIDIA: 25 idiomas europeos, con puntuación, rápido en un procesador normal (unos 750 MB).</p>
+<h3>1. Instálalo</h3><pre><code>mkdir -p ~/.local/share/sherpa-onnx ~/.local/bin
+cd ~/.local/share/sherpa-onnx
+curl -L https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-v2.0.3-linux-x64-shared-no-tts.tar.bz2 | tar xj
+curl -L https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2 | tar xj
+ln -sf "$PWD/sherpa-onnx-v2.0.3-linux-x64-shared-no-tts/bin/sherpa-onnx-offline" ~/.local/bin/
+ln -sfn "$PWD/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8" parakeet-v3</code></pre>
+<h3>2. Comprueba que funciona</h3><p>Debería mostrar una línea con una frase en francés:</p><pre><code>cd ~/.local/share/sherpa-onnx/parakeet-v3
+~/.local/bin/sherpa-onnx-offline --encoder=encoder.int8.onnx --decoder=decoder.int8.onnx --joiner=joiner.int8.onnx --tokens=tokens.txt --model-type=nemo_transducer test_wavs/fr.wav 2>/dev/null</code></pre>
+<h3>3. Conéctalo a Carlito</h3><p>Abre los ajustes (<kbd>Ctrl</kbd>+<kbd>,</kbd>) y pega esto en <strong>Dictation command</strong>:</p><pre><code>~/.local/bin/sherpa-onnx-offline --encoder=~/.local/share/sherpa-onnx/parakeet-v3/encoder.int8.onnx --decoder=~/.local/share/sherpa-onnx/parakeet-v3/decoder.int8.onnx --joiner=~/.local/share/sherpa-onnx/parakeet-v3/joiner.int8.onnx --tokens=~/.local/share/sherpa-onnx/parakeet-v3/tokens.txt --model-type=nemo_transducer</code></pre>
+<p>Aparece un botón de micrófono en la burbuja de comentario. Haz clic y habla; luego vuelve a hacer clic o pulsa <kbd>Enter</kbd>: el texto llega al comentario para que lo leas antes de enviarlo. <kbd>Esc</kbd> descarta la grabación.</p>
+<div class="note">Cualquier otro programa de reconocimiento de voz también sirve: Carlito le pasa un archivo WAV (en <code>{file}</code> dentro del comando, o al final) y toma el texto que imprime.</div>
+
+<h2 id="shortcuts">Atajos de teclado</h2>
+<p>En un terminal, las teclas van al shell (<kbd>Ctrl</kbd>+<kbd>C</kbd>, <kbd>Ctrl</kbd>+<kbd>W</kbd>, <kbd>Ctrl</kbd>+<kbd>P</kbd>…); solo los atajos <kbd>Ctrl</kbd>+<kbd>Shift</kbd> y <kbd>Ctrl</kbd>+<kbd>Alt</kbd> llegan a Carlito. Para copiar y pegar ahí, usa <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd>, o el clic derecho.</p>
+<table>
+<thead><tr><th>Atajo</th><th>Acción</th></tr></thead>
+<tbody>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>C</kbd></td><td>Comentar la selección o cualquier zona de la pantalla</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd></td><td>Activar / desactivar el modo comentario</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd></td><td>Paleta de comandos</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>P</kbd></td><td>Abrir rápidamente un archivo</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>Abrir carpeta</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>N</kbd> / <kbd>Ctrl</kbd>+<kbd>O</kbd></td><td>Nuevo archivo / abrir archivo</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> / <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>S</kbd></td><td>Guardar / guardar como / guardar todo</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>W</kbd></td><td>Cerrar pestaña</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd></td><td>Nuevo terminal</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd></td><td>Mostrar / ocultar el explorador</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>H</kbd></td><td>Buscar / reemplazar en archivos</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd></td><td>Control de código (qué cambió)</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd></td><td>Mostrar / ocultar problemas</td></tr>
+<tr><td><kbd>F8</kbd> / <kbd>Shift</kbd>+<kbd>F8</kbd></td><td>Problema siguiente / anterior</td></tr>
+<tr><td><kbd>F12</kbd> / <kbd>Alt</kbd>+<kbd>F12</kbd></td><td>Ir a / ver definición</td></tr>
+<tr><td><kbd>Shift</kbd>+<kbd>F12</kbd></td><td>Buscar referencias</td></tr>
+<tr><td><kbd>F2</kbd></td><td>Renombrar símbolo</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>.</kbd></td><td>Corrección rápida</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Space</kbd></td><td>Mostrar sugerencias</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>[</kbd> / <kbd>Ctrl</kbd>+<kbd>]</kbd></td><td>Atrás / adelante</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Right</kbd> / <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Down</kbd></td><td>Dividir el editor a la derecha / abajo</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>V</kbd></td><td>Alternar vista previa (Markdown, SVG, HTML)</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd></td><td>Vista previa de Markdown al lado</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>,</kbd></td><td>Ajustes</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>=</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd> / <kbd>Ctrl</kbd>+<kbd>0</kbd></td><td>Acercar / alejar / restablecer</td></tr>
+</tbody>
+</table>
+</main>
+</div>
+
+<footer>
+  <div class="wrap">
+    <span>Carlito · Código abierto</span>
+    <span>Gracias a <a href="https://github.com/rumpl">@rumpl</a> por crear <a href="https://github.com/rumpl/carlo">Carlo</a>, que hizo posible Carlito.</span>
+  </div>
+</footer>
+
+<script src="../site.js"></script>
+</body>
+</html>
