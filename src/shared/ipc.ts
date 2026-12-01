@@ -51,6 +51,7 @@ export const IPC = {
   windowCloseRequested: 'window:closeRequested',
   windowCloseProceed: 'window:closeProceed',
   windowCloseCancel: 'window:closeCancel',
+  windowCapturePage: 'window:capturePage',
   dialogUnsavedChanges: 'dialog:unsavedChanges',
   themeOsChanged: 'theme:osChanged',
   lspStart: 'lsp:start',

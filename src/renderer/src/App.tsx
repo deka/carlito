@@ -7,6 +7,8 @@ import { SettingsPanel } from './components/SettingsPanel';
 import { Sidebar } from './components/Sidebar';
 import { StatusBar } from './components/StatusBar';
 import { titleFromState } from './components/appTitleUtils';
+import { ReviewLayer } from './review/ReviewLayer';
+import { useReviewStore } from './review/useReviewStore';
 import { ensureVscodeServices } from './vscode/servicesReady';
 import { useKeybindings } from './hooks/useKeybindings';
 import { useSidebarResize } from './hooks/useSidebarResize';
@@ -31,6 +33,7 @@ export function App() {
   const inDevcontainer = useDevcontainerStore((state) => state.state.status === 'running');
   useEffect(() => watchDevcontainer(), []);
   const activeTab = useActiveTab();
+  const reviewMode = useReviewStore((state) => state.mode !== 'off');
   // There is no in-app title bar: the native window title carries the context.
   useEffect(() => {
     document.title = titleFromState();
@@ -88,7 +91,7 @@ export function App() {
           {...pointerHandlers}
         />
       ) : null}
-      <div className="main-area">
+      <div className={`main-area${reviewMode ? ' review-mode' : ''}`}>
         <div className={`workbench split-${splitDirection}`}>
           {groupIds.split(',').map((groupId) => (
             <EditorGroupView key={groupId} groupId={groupId} warmEditor={warmEditor} />
@@ -99,6 +102,7 @@ export function App() {
       <StatusBar />
       <DevcontainerOverlay />
       <SettingsPanel />
+      <ReviewLayer />
     </main>
   );
 }

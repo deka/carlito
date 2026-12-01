@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-export type SidebarView = 'explorer' | 'search' | 'git';
+export type SidebarView = 'explorer' | 'search' | 'git' | 'comments';
 
 interface WorkbenchUiState {
   sidebarVisible: boolean;

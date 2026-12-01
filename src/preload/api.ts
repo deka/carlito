@@ -36,6 +36,7 @@ import type {
   DevcontainerLogEvent,
   DevcontainerState,
 } from '@shared/devcontainer-types';
+import type { CapturePageRect, CapturePageResult } from '@shared/capture-types';
 import type { LanguageConfig } from '@shared/language-registry';
 import type {
   JsonSchemaAssociation,
@@ -143,6 +144,9 @@ export const api = Object.freeze({
     toggleDevTools: () => ipcRenderer.invoke(IPC.windowToggleDevTools) as Promise<{ ok: true }>,
     closeProceed: () => ipcRenderer.invoke(IPC.windowCloseProceed) as Promise<{ ok: true }>,
     closeCancel: () => ipcRenderer.invoke(IPC.windowCloseCancel) as Promise<{ ok: true }>,
+    /** Screenshot of an area of this window (CSS pixels), as a PNG data URL. */
+    capturePage: (rect: CapturePageRect) =>
+      ipcRenderer.invoke(IPC.windowCapturePage, rect) as Promise<CapturePageResult>,
     onCloseRequested: (cb: () => void) => on<void>(IPC.windowCloseRequested, cb),
   },
   dialog: {

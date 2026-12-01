@@ -1,4 +1,5 @@
 import { BrowserWindow, app, dialog, ipcMain, shell } from 'electron';
+import type { CapturePageRect, CapturePageResult } from '@shared/capture-types';
 import { IPC } from '@shared/ipc';
 import { cancelPendingRelaunch } from '../update/update-service';
 
@@ -68,6 +69,20 @@ export function registerWindowHandlers(): void {
   ipcMain.handle(IPC.windowToggleDevTools, (event) => {
     event.sender.toggleDevTools();
     return { ok: true };
+  });
+
+  ipcMain.handle(IPC.windowCapturePage, async (event, rect: CapturePageRect): Promise<CapturePageResult> => {
+    const values = [rect?.x, rect?.y, rect?.width, rect?.height];
+    if (!values.every((value) => typeof value === 'number' && Number.isFinite(value))) return { dataUrl: null };
+    // The renderer measures in CSS pixels; capturePage expects them scaled by the page zoom.
+    const zoom = event.sender.getZoomFactor();
+    const x = Math.max(0, Math.floor(rect.x * zoom));
+    const y = Math.max(0, Math.floor(rect.y * zoom));
+    const width = Math.floor((rect.x + rect.width) * zoom) - x;
+    const height = Math.floor((rect.y + rect.height) * zoom) - y;
+    if (width < 1 || height < 1) return { dataUrl: null };
+    const image = await event.sender.capturePage({ x, y, width, height });
+    return { dataUrl: image.isEmpty() ? null : image.toDataURL() };
   });
 
   ipcMain.handle(IPC.appQuit, () => {

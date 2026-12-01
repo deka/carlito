@@ -1,4 +1,5 @@
 import { runCommand } from '../commands/registry';
+import { useReviewStore } from '../review/useReviewStore';
 import { useSearchStore } from '../store/useSearchStore';
 import { useWorkbenchUiStore } from '../store/useWorkbenchUiStore';
 import { WorkspaceMenuButton } from './WorkspaceMenu';
@@ -32,6 +33,17 @@ const icons = {
       <path d="M7 7.5v9M9 13c4.5 0 8-1.2 8-2.5" />
     </svg>
   ),
+  comment: (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4.75 6.75a2 2 0 0 1 2-2h10.5a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H11l-4 3.25V15.75h-.25a2 2 0 0 1-2-2z" />
+    </svg>
+  ),
+  comments: (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M3.75 5.75a2 2 0 0 1 2-2h8.5a2 2 0 0 1 2 2v5.5a2 2 0 0 1-2 2H9l-3.25 2.75v-2.75a2 2 0 0 1-2-2z" />
+      <path d="M19.25 8.75a2 2 0 0 1 1 1.75v5.5a2 2 0 0 1-2 2v2.75L15 18h-4.25a2 2 0 0 1-1.6-.8" />
+    </svg>
+  ),
   terminal: (
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <rect x="3.75" y="5" width="16.5" height="14" rx="2.25" />
@@ -46,6 +58,10 @@ export function ActivityBar() {
   const explorerActive = sidebarVisible && sidebarView === 'explorer';
   const searchActive = sidebarVisible && sidebarView === 'search';
   const gitActive = sidebarVisible && sidebarView === 'git';
+  const commentsActive = sidebarVisible && sidebarView === 'comments';
+  const reviewMode = useReviewStore((state) => state.mode);
+  const stackSize = useReviewStore((state) => state.stack.length);
+  const modeLabel = reviewMode === 'off' ? 'comment mode off' : reviewMode === 'single' ? 'single: each comment is sent' : 'multiple: comments are stacked';
 
   return (
     <nav className="activity-bar" aria-label="Activity Bar">
@@ -91,6 +107,21 @@ export function ActivityBar() {
           aria-pressed={gitActive}
         >
           {icons.branch}
+        </button>
+        <button
+          className={`activity-bar-button activity-comments mode-${reviewMode} ${commentsActive ? 'active' : ''}`}
+          type="button"
+          onClick={() => {
+            // Opening the view with commenting off turns on Single: one click instead of two.
+            if (!commentsActive && reviewMode === 'off') useReviewStore.getState().setMode('single');
+            useWorkbenchUiStore.getState().toggleSidebarView('comments');
+          }}
+          title={`Comments (${modeLabel}${stackSize ? `, ${stackSize} waiting` : ''}) · Ctrl+Alt+R toggles the mode`}
+          aria-label="Toggle Comments"
+          aria-pressed={commentsActive}
+        >
+          {reviewMode === 'multiple' ? icons.comments : icons.comment}
+          {stackSize > 0 ? <span className="activity-badge">{stackSize > 99 ? '99+' : stackSize}</span> : null}
         </button>
         <button
           className="activity-bar-button"
