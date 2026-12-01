@@ -1,4 +1,12 @@
 import { ipcRenderer } from 'electron';
+import type {
+  AgentCommentSignal,
+  AgentPermissionAnswer,
+  AgentPermissionRequest,
+  AgentPromptRequest,
+  AgentPromptResult,
+  AgentStatus,
+} from '@shared/agent-types';
 import type { CarloUserConfig } from '@shared/app-config';
 import { IPC } from '@shared/ipc';
 import type {
@@ -36,6 +44,7 @@ import type {
   DevcontainerLogEvent,
   DevcontainerState,
 } from '@shared/devcontainer-types';
+import type { CapturePageRect, CapturePageResult } from '@shared/capture-types';
 import type { LanguageConfig } from '@shared/language-registry';
 import type {
   JsonSchemaAssociation,
@@ -46,6 +55,7 @@ import type {
   LspStartOptions,
   LspStartResult,
 } from '@shared/lsp-types';
+import type { SpeechTranscribeResult } from '@shared/speech-types';
 import type { UpdateState } from '@shared/update-types';
 import type {
   TerminalCreateRequest,
@@ -96,7 +106,8 @@ export const api = Object.freeze({
     read: (path: string) => ipcRenderer.invoke(IPC.fileRead, { path }) as Promise<ReadFileResult>,
     readDataUrl: (path: string) =>
       ipcRenderer.invoke(IPC.fileReadDataUrl, { path }) as Promise<ReadFileDataUrlResult>,
-    readPdf: (path: string) => ipcRenderer.invoke(IPC.fileReadPdf, { path }) as Promise<ReadPdfResult>,
+    readPdf: (path: string) =>
+      ipcRenderer.invoke(IPC.fileReadPdf, { path }) as Promise<ReadPdfResult>,
     save: (request: SaveFileRequest) =>
       ipcRenderer.invoke(IPC.fileSave, request) as Promise<{ ok: true }>,
     saveAsDialog: (request: SaveAsDialogRequest) =>
@@ -143,18 +154,26 @@ export const api = Object.freeze({
     toggleDevTools: () => ipcRenderer.invoke(IPC.windowToggleDevTools) as Promise<{ ok: true }>,
     closeProceed: () => ipcRenderer.invoke(IPC.windowCloseProceed) as Promise<{ ok: true }>,
     closeCancel: () => ipcRenderer.invoke(IPC.windowCloseCancel) as Promise<{ ok: true }>,
+    /** Screenshot of an area of this window (CSS pixels), as a PNG data URL. */
+    capturePage: (rect: CapturePageRect) =>
+      ipcRenderer.invoke(IPC.windowCapturePage, rect) as Promise<CapturePageResult>,
     onCloseRequested: (cb: () => void) => on<void>(IPC.windowCloseRequested, cb),
   },
   dialog: {
     unsavedChanges: (name: string) =>
-      ipcRenderer.invoke(IPC.dialogUnsavedChanges, { name }) as Promise<'save' | 'discard' | 'cancel'>,
+      ipcRenderer.invoke(IPC.dialogUnsavedChanges, { name }) as Promise<
+        'save' | 'discard' | 'cancel'
+      >,
   },
   workspace: {
     openFolderDialog: () =>
       ipcRenderer.invoke(IPC.workspaceOpenFolderDialog) as Promise<WorkspaceFolderResult | null>,
     currentFolder: () =>
       ipcRenderer.invoke(IPC.workspaceCurrentFolder) as Promise<WorkspaceFolderResult>,
-    listTree: (rootPath: string, options?: { watch?: boolean; recursive?: boolean; gitStatus?: boolean }) =>
+    listTree: (
+      rootPath: string,
+      options?: { watch?: boolean; recursive?: boolean; gitStatus?: boolean },
+    ) =>
       ipcRenderer.invoke(IPC.workspaceListTree, { rootPath, ...options }) as Promise<{
         children: FileTreeNode[];
       }>,
@@ -168,7 +187,9 @@ export const api = Object.freeze({
       list: () => ipcRenderer.invoke(IPC.workspaceRecentList) as Promise<RecentWorkspace[]>,
       /** Open a folder from the recent list in this window; null if it is gone or unknown. */
       open: (path: string) =>
-        ipcRenderer.invoke(IPC.workspaceRecentOpen, { path }) as Promise<WorkspaceFolderResult | null>,
+        ipcRenderer.invoke(IPC.workspaceRecentOpen, {
+          path,
+        }) as Promise<WorkspaceFolderResult | null>,
       remove: (path: string) =>
         ipcRenderer.invoke(IPC.workspaceRecentRemove, { path }) as Promise<{ ok: true }>,
       clear: () => ipcRenderer.invoke(IPC.workspaceRecentClear) as Promise<{ ok: true }>,
@@ -193,6 +214,30 @@ export const api = Object.freeze({
     onServerLog: (cb: (payload: LspServerLog) => void) => on<LspServerLog>(IPC.lspServerLog, cb),
     /** File-name → schema associations for vscode-json-languageserver. */
     jsonSchemas: () => ipcRenderer.invoke(IPC.lspJsonSchemas) as Promise<JsonSchemaAssociation[]>,
+  },
+  agent: {
+    /** Starts the window's agent (if configured) and opens its session. */
+    start: () => ipcRenderer.invoke(IPC.agentStart) as Promise<AgentStatus>,
+    prompt: (request: AgentPromptRequest) =>
+      ipcRenderer.invoke(IPC.agentPrompt, request) as Promise<AgentPromptResult>,
+    cancel: () => ipcRenderer.invoke(IPC.agentCancel) as Promise<void>,
+    stop: () => ipcRenderer.invoke(IPC.agentStop) as Promise<void>,
+    status: () => ipcRenderer.invoke(IPC.agentStatus) as Promise<AgentStatus>,
+    onStatusChanged: (cb: (status: AgentStatus) => void) =>
+      on<AgentStatus>(IPC.agentStatusChanged, cb),
+    onCommentSignal: (cb: (signal: AgentCommentSignal) => void) =>
+      on<AgentCommentSignal>(IPC.agentCommentSignal, cb),
+    onPermissionRequest: (cb: (request: AgentPermissionRequest) => void) =>
+      on<AgentPermissionRequest>(IPC.agentPermissionRequest, cb),
+    onPermissionClosed: (cb: (requestId: string) => void) =>
+      on<string>(IPC.agentPermissionClosed, cb),
+    answerPermission: (answer: AgentPermissionAnswer) =>
+      ipcRenderer.invoke(IPC.agentPermissionAnswer, answer) as Promise<void>,
+  },
+  speech: {
+    /** Runs the speech-to-text program from the settings on a 16 kHz mono WAV. */
+    transcribe: (wav: Uint8Array) =>
+      ipcRenderer.invoke(IPC.speechTranscribe, { wav }) as Promise<SpeechTranscribeResult>,
   },
   terminal: {
     create: (request: TerminalCreateRequest) =>

@@ -7,6 +7,11 @@ import { SettingsPanel } from './components/SettingsPanel';
 import { Sidebar } from './components/Sidebar';
 import { StatusBar } from './components/StatusBar';
 import { titleFromState } from './components/appTitleUtils';
+import { watchAgentStatus } from './agent/useAgentStore';
+import { watchAgentAvailability } from './review/agentAvailability';
+import { watchCommentSignals } from './review/agentSend';
+import { ReviewLayer } from './review/ReviewLayer';
+import { useReviewStore } from './review/useReviewStore';
 import { ensureVscodeServices } from './vscode/servicesReady';
 import { useKeybindings } from './hooks/useKeybindings';
 import { useSidebarResize } from './hooks/useSidebarResize';
@@ -30,7 +35,11 @@ export function App() {
   const workspaceName = useEditorStore((state) => state.workspace?.name);
   const inDevcontainer = useDevcontainerStore((state) => state.state.status === 'running');
   useEffect(() => watchDevcontainer(), []);
+  useEffect(() => watchAgentAvailability(), []);
+  useEffect(() => watchAgentStatus(), []);
+  useEffect(() => watchCommentSignals(), []);
   const activeTab = useActiveTab();
+  const reviewMode = useReviewStore((state) => state.mode !== 'off');
   // There is no in-app title bar: the native window title carries the context.
   useEffect(() => {
     document.title = titleFromState();
@@ -88,7 +97,7 @@ export function App() {
           {...pointerHandlers}
         />
       ) : null}
-      <div className="main-area">
+      <div className={`main-area${reviewMode ? ' review-mode' : ''}`}>
         <div className={`workbench split-${splitDirection}`}>
           {groupIds.split(',').map((groupId) => (
             <EditorGroupView key={groupId} groupId={groupId} warmEditor={warmEditor} />
@@ -99,6 +108,7 @@ export function App() {
       <StatusBar />
       <DevcontainerOverlay />
       <SettingsPanel />
+      <ReviewLayer />
     </main>
   );
 }

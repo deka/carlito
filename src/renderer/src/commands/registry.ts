@@ -5,6 +5,8 @@ export interface Command {
   title: string;
   category?: string;
   keybinding?: string;
+  /** When it returns false, the command is left out of the palette and does nothing. */
+  enabled?: () => boolean;
   run: () => void | Promise<void>;
 }
 
@@ -120,5 +122,5 @@ export async function runCommand(id: string): Promise<void> {
     await ensureBuiltinCommands();
     command = commands.find((candidate) => candidate.id === id);
   }
-  if (command) await command.run();
+  if (command && (command.enabled?.() ?? true)) await command.run();
 }

@@ -17,7 +17,7 @@ export async function showNativeCommandPalette(): Promise<void> {
   picker.matchOnDetail = true;
   picker.sortByLabel = true;
   picker.items = getCommands()
-    .filter((command) => command.id !== 'workbench.action.showCommands')
+    .filter((command) => command.id !== 'workbench.action.showCommands' && (command.enabled?.() ?? true))
     .map((command) => ({
       label: command.title,
       description: command.keybinding,

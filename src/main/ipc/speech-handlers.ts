@@ -1,0 +1,50 @@
+import { ipcMain, session } from 'electron';
+import { IPC } from '@shared/ipc';
+import type { SpeechTranscribeRequest, SpeechTranscribeResult } from '@shared/speech-types';
+import { loadUserConfig } from '../config/user-config';
+import { transcribe } from '../speech/transcribe';
+
+export function registerSpeechHandlers(): void {
+  ipcMain.handle(
+    IPC.speechTranscribe,
+    async (event, request: SpeechTranscribeRequest): Promise<SpeechTranscribeResult> => {
+      // The program comes from the settings only, never from the renderer.
+      const config = loadUserConfig().speech;
+      if (!config) return { ok: false, error: 'No speech-to-text command in the settings' };
+      if (!(request?.wav instanceof Uint8Array) || request.wav.byteLength === 0)
+        return { ok: false, error: 'No audio' };
+      const { sender } = event;
+      const abort = new AbortController();
+      const onDestroyed = () => abort.abort();
+      sender.once('destroyed', onDestroyed);
+      try {
+        return { ok: true, text: await transcribe(config, request.wav, abort.signal) };
+      } catch (error) {
+        return { ok: false, error: error instanceof Error ? error.message : String(error) };
+      } finally {
+        sender.off('destroyed', onDestroyed);
+      }
+    },
+  );
+}
+
+/**
+ * Microphone only, for the app's own page, and only once dictation is set up; no camera.
+ * Every other permission keeps Electron's default (granted), which the clipboard relies on.
+ * Call after `app.whenReady()`.
+ */
+export function installMediaPermissionHandler(): void {
+  session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback, details) => {
+    if (permission !== 'media') {
+      callback(true);
+      return;
+    }
+    const mediaTypes = 'mediaTypes' in details ? (details.mediaTypes ?? []) : [];
+    callback(
+      details.isMainFrame &&
+        mediaTypes.length > 0 &&
+        mediaTypes.every((type) => type === 'audio') &&
+        loadUserConfig().speech !== null,
+    );
+  });
+}

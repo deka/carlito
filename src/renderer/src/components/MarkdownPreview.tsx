@@ -15,6 +15,18 @@ interface Props {
   onShowSource?: () => void;
 }
 
+function withoutAccents(value: string): string {
+  return value.normalize('NFD').replace(/\p{M}/gu, '');
+}
+
+/** Heading whose slug matches once accents are dropped: `#decrire` for `## Décrire`. */
+function headingIgnoringAccents(container: HTMLElement, name: string): Element | undefined {
+  const wanted = withoutAccents(markdownSlug(name));
+  return [...container.querySelectorAll(`[id^="${markdownHeadingIdPrefix}"]`)].find(
+    (element) => withoutAccents(element.id.slice(markdownHeadingIdPrefix.length)) === wanted,
+  );
+}
+
 /**
  * Jumps to `#fragment` inside the preview, without touching the app's URL:
  * a heading (`md-` slug ids), then a raw HTML `id`/`name` anchor. `#` alone goes to the top.
@@ -37,7 +49,7 @@ function scrollToFragment(container: HTMLElement, fragment: string): void {
     `a[name="${CSS.escape(name)}"]`,
   ]
     .map((selector) => container.querySelector(selector))
-    .find((element) => element !== null);
+    .find((element) => element !== null) ?? headingIgnoringAccents(container, name);
   // Scroll only the preview: scrollIntoView would also shift overflow-hidden app ancestors.
   if (target) container.scrollTop += target.getBoundingClientRect().top - container.getBoundingClientRect().top;
 }

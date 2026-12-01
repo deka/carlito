@@ -227,6 +227,13 @@ button:focus-visible,
   color: var(--fg);
   transform: translateY(-1px);
 }
+.activity-bar-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+  background: transparent;
+  color: var(--muted);
+  transform: none;
+}
 .activity-bar-button.active {
   background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 18%, transparent), color-mix(in srgb, var(--accent) 9%, transparent));
   color: color-mix(in srgb, var(--accent) 78%, white);

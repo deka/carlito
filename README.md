@@ -18,6 +18,8 @@ It runs on Linux.
 
 **Review what changed.** Lines changed since the last commit are marked in the editor gutter. Source Control shows every change as a folder tree: stage, unstage, commit, pull and push without leaving the window. The current branch sits in the status bar.
 
+**Comment, typed or spoken.** Comment on code, a Markdown preview or any area of the screen, and send it to your agent. Rather talk than type? Dictate the comment, read it back, then send. Local speech-to-text models such as Parakeet are supported.
+
 **Find your way around.** Quick open any file (`Ctrl+P`), run any command (`Ctrl+Shift+P`), search and replace across the whole workspace with case, whole word, regex and include / exclude filters, results grouped by folder.
 
 **Language intelligence that just works.** Completion, errors, go to definition, find references, rename and quick fixes through language servers (LSP). TypeScript, JavaScript and JSON work out of the box.
@@ -68,6 +70,38 @@ Then:
 2. `Ctrl+P` jumps to a file, `Ctrl+Shift+P` finds any command.
 3. `Ctrl+Shift+G` shows what changed, ready to commit.
 4. `Ctrl+,` opens the settings: theme, fonts, tab size, format on save.
+
+## Dictating comments (optional)
+
+Comments can be spoken instead of typed. Carlito does not ship a speech model: it uses one you install, and everything stays on your machine. We recommend [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) with NVIDIA's Parakeet v3 model, which understands 25 European languages, punctuation included, and runs fast on a regular CPU (about 750 MB in total).
+
+Install it:
+
+```sh
+mkdir -p ~/.local/share/sherpa-onnx ~/.local/bin
+cd ~/.local/share/sherpa-onnx
+curl -L https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-v2.0.3-linux-x64-shared-no-tts.tar.bz2 | tar xj
+curl -L https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2 | tar xj
+ln -sf "$PWD/sherpa-onnx-v2.0.3-linux-x64-shared-no-tts/bin/sherpa-onnx-offline" ~/.local/bin/
+ln -sfn "$PWD/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8" parakeet-v3
+```
+
+Check that it works (it should print a JSON line with the French sentence):
+
+```sh
+cd ~/.local/share/sherpa-onnx/parakeet-v3
+~/.local/bin/sherpa-onnx-offline --encoder=encoder.int8.onnx --decoder=decoder.int8.onnx --joiner=joiner.int8.onnx --tokens=tokens.txt --model-type=nemo_transducer test_wavs/fr.wav 2>/dev/null
+```
+
+Then open the settings (`Ctrl+,`) and paste this as the **Dictation command**:
+
+```
+~/.local/bin/sherpa-onnx-offline --encoder=~/.local/share/sherpa-onnx/parakeet-v3/encoder.int8.onnx --decoder=~/.local/share/sherpa-onnx/parakeet-v3/decoder.int8.onnx --joiner=~/.local/share/sherpa-onnx/parakeet-v3/joiner.int8.onnx --tokens=~/.local/share/sherpa-onnx/parakeet-v3/tokens.txt --model-type=nemo_transducer
+```
+
+A microphone button now shows in the comment bubble. Click it and speak, then click it again or press `Enter`: the text lands in the comment for you to read before sending. `Esc` drops the recording.
+
+Any other speech-to-text program works too: Carlito gives it a WAV file (at `{file}` in the command, or at the end) and takes the text it prints.
 
 ## Keyboard shortcuts
 
