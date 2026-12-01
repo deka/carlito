@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://deka.github.io/carlito/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://deka.github.io/carlito/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://deka.github.io/carlito/fr/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://deka.github.io/carlito/es/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://deka.github.io/carlito/"/>
+  </url>
+  <url>
+    <loc>https://deka.github.io/carlito/fr/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://deka.github.io/carlito/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://deka.github.io/carlito/fr/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://deka.github.io/carlito/es/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://deka.github.io/carlito/"/>
+  </url>
+  <url>
+    <loc>https://deka.github.io/carlito/es/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://deka.github.io/carlito/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://deka.github.io/carlito/fr/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://deka.github.io/carlito/es/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://deka.github.io/carlito/"/>
+  </url>
+  <url>
+    <loc>https://deka.github.io/carlito/guide.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://deka.github.io/carlito/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://deka.github.io/carlito/fr/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://deka.github.io/carlito/es/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://deka.github.io/carlito/guide.html"/>
+  </url>
+  <url>
+    <loc>https://deka.github.io/carlito/fr/guide.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://deka.github.io/carlito/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://deka.github.io/carlito/fr/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://deka.github.io/carlito/es/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://deka.github.io/carlito/guide.html"/>
+  </url>
+  <url>
+    <loc>https://deka.github.io/carlito/es/guide.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://deka.github.io/carlito/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://deka.github.io/carlito/fr/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://deka.github.io/carlito/es/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://deka.github.io/carlito/guide.html"/>
+  </url>
+</urlset>
