@@ -6,10 +6,21 @@ name: Release
 # so each release has a unique, increasing tag: 0.1.0, 0.1.1, 0.1.2…
 # Run it manually (Actions > Release > Run workflow) on any branch to only
 # build the packages and download them as workflow artifacts.
+#
+# A push that only touches files outside the app (website, README, images,
+# agent notes, the Pages workflow) publishes nothing: its commits appear in the
+# notes of the next release, which lists every commit since the previous tag.
 on:
   push:
     branches:
       - main
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'assets/**'
+      - 'LICENSE'
+      - '.claude/**'
+      - '.github/workflows/pages.yml'
   workflow_dispatch:
 
 permissions:
