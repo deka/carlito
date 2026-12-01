@@ -61,6 +61,17 @@
     <circle cx="470" cy="100" r="7" fill="#ebcb8b"/>
     <rect x="366" y="152" width="130" height="5" rx="2" fill="#4c566a"/>
     <text x="508" y="20" text-anchor="end" fill="#88c0d0" font-size="9">PREVIEW</text>
+    <!-- comment: a screen area framed with Ctrl+Alt+C, and its bubble -->
+    <rect x="361" y="79" width="150" height="68" rx="6" fill="#88c0d0" fill-opacity=".12" stroke="#88c0d0" stroke-width="1.5" stroke-dasharray="5 3"/>
+    <g>
+      <rect x="318" y="158" width="150" height="56" rx="7" fill="#3b4252" stroke="#81a1c1"/>
+      <path d="m372 158.5 6-6 6 6" fill="#3b4252" stroke="#81a1c1"/>
+      <text x="327" y="176" fill="#eceff4" font-size="10">Make this image brighter</text>
+      <text x="327" y="190" fill="#eceff4" font-size="10">and add a caption</text>
+      <text x="327" y="206" fill="#7b88a1" font-size="8">Enter · send to your agent</text>
+      <circle cx="452" cy="200" r="8" fill="#434c5e"/>
+      <path d="M450 196.5a2 2 0 0 1 4 0v3.5a2 2 0 0 1-4 0zM447.5 199.5a4.5 4.5 0 0 0 9 0M452 204v2" fill="none" stroke="#88c0d0" stroke-width="1.1" stroke-linecap="round"/>
+    </g>
     <!-- terminal panel -->
     <rect x="184" y="236" width="336" height="138" fill="#272c36"/>
     <line x1="184" y1="236" x2="520" y2="236" stroke="#434c5e"/>
@@ -80,7 +91,7 @@
   </g>
   </g></svg></g>
 <rect width="1280" height="640" fill="url(#scrim)"/>
-<g filter="url(#ts)"><text x="88" y="176" font-size="38" font-weight="700" fill="#88c0d0" letter-spacing="6">AI WORKSPACE</text>
+<g filter="url(#ts)"><text x="88" y="176" font-size="34" font-weight="700" fill="#88c0d0" letter-spacing="5">AI-ASSISTED WORKSPACE</text>
   <text x="80" y="322" font-size="150" font-weight="800" fill="#eceff4" letter-spacing="-3">Carlito</text>
   <text x="88" y="400" font-size="50" font-weight="600" fill="#eceff4">Everything you need,</text>
   <text x="88" y="462" font-size="50" font-weight="600" fill="#88c0d0">nothing in the way.</text></g>
