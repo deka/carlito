@@ -92,11 +92,6 @@ h2 { font-size: clamp(30px, 4vw, 44px); line-height: 1.1; letter-spacing: -0.02e
 .points li::before { content: "→"; position: absolute; left: 4px; color: var(--frost); font-weight: 700; }
 .points strong { color: var(--fg); }
 
-.shortcut { background: var(--bg2); border: 1px solid var(--bg4); border-radius: var(--radius); padding: 40px; text-align: center; position: relative; overflow: hidden; }
-.shortcut .keys { font-size: 30px; display: flex; justify-content: center; gap: 10px; align-items: center; color: var(--muted); margin-bottom: 24px; }
-.shortcut .keys kbd { font-size: 26px; padding: 8px 16px; }
-.area { margin: 0 auto; width: 80%; height: 150px; border: 2px dashed var(--frost); border-radius: 8px; background: rgba(136, 192, 208, 0.08); position: relative; }
-.area span { position: absolute; inset: 0; display: grid; place-items: center; color: var(--frost); font-size: 14px; padding: 0 20px; }
 
 .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
 .card { background: var(--bg2); border: 1px solid var(--bg3); border-radius: var(--radius); padding: 26px; transition: border-color .2s, transform .2s; }
@@ -173,4 +168,17 @@ h1 { margin-top: 18px; }
   .split { gap: 32px; }
   .vision { padding: 32px; }
   section { padding: 72px 0; }
+}
+
+/* Real screenshots and demo */
+.steps.shots { grid-template-columns: 1fr; gap: 20px; }
+.steps.shots .step { display: grid; grid-template-columns: 2fr 3fr; column-gap: 40px; align-items: center; }
+.steps.shots .step::before { grid-column: 1; grid-row: 1; align-self: end; }
+.steps.shots .step-text { grid-column: 1; grid-row: 2; align-self: start; }
+.steps.shots .step-shot { grid-column: 2; grid-row: 1 / span 2; display: flex; justify-content: center; min-width: 0; }
+.step-shot img { display: block; max-width: 100%; max-height: 340px; width: auto; height: auto; border-radius: 8px; border: 1px solid var(--bg4); }
+.demo { display: block; width: 100%; height: auto; margin-top: 40px; border-radius: var(--radius); border: 1px solid var(--bg4); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45); background: var(--bg1); }
+@media (max-width: 860px) {
+  .steps.shots .step { grid-template-columns: 1fr; row-gap: 0; }
+  .steps.shots .step-shot { grid-column: 1; grid-row: 3; margin-top: 20px; }
 }
