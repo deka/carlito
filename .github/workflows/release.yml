@@ -174,10 +174,8 @@ jobs:
 
           # Which native build node-pty loads, and whether its helper can run.
           ls -l "$unpacked"/node-pty/prebuilds/darwin-*/ "$unpacked"/node-pty/build/Release/ 2>&1 || true
-          for helper in "$unpacked"/node-pty/prebuilds/darwin-*/spawn-helper; do
-            codesign -dv "$helper" 2>&1 | head -3 || true
-            "$helper"; echo "spawn-helper exit=$?"
-          done
+          helper="$unpacked/node-pty/prebuilds/darwin-${{ matrix.arch }}/spawn-helper"
+          codesign -dv --entitlements - "$helper" 2>&1 || true
 
           ELECTRON_RUN_AS_NODE=1 "$exe" -e '
             const pty = require(process.argv[1]);
