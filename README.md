@@ -4,7 +4,7 @@
 >
 > **[deka.github.io/carlito](https://deka.github.io/carlito/)**
 
-![Carlito](./assets/carlito.svg)
+![Carlito demo: press Ctrl+Alt+C, select a button in the preview, dictate a comment, and the agent moves the button](./assets/carlito-demo.gif)
 
 Carlito is an AI-assisted workspace for building with AI. Open a folder, select anything on screen, leave a comment, typed or spoken, and your AI agent takes it from there. No prompts to write, no context to copy-paste: you review your agent's work the way you'd review a colleague's.
 
