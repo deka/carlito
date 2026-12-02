@@ -31,11 +31,30 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  linux:
-    name: Build Linux packages
+  # Computed once so the Linux and macOS packages carry the same number.
+  version:
+    name: Compute version
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v5
+
+      - name: Compute version
+        id: version
+        run: |
+          base=$(node -p "require('./package.json').version.split('.').slice(0, 2).join('.')")
+          last=$(git ls-remote --tags --refs origin "refs/tags/v$base.*" \
+            | sed -n "s#.*refs/tags/v$base\.\([0-9][0-9]*\)\$#\1#p" \
+            | sort -n | tail -n 1)
+          version="$base.$(( ${last:--1} + 1 ))"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  linux:
+    name: Build Linux packages
+    needs: version
+    runs-on: ubuntu-24.04
     steps:
       - name: Check out
         uses: actions/checkout@v5
@@ -60,16 +79,8 @@ jobs:
       - name: Download Electron
         run: npm run electron:install
 
-      - name: Compute version
-        id: version
-        run: |
-          base=$(node -p "require('./package.json').version.split('.').slice(0, 2).join('.')")
-          last=$(git ls-remote --tags --refs origin "refs/tags/v$base.*" \
-            | sed -n "s#.*refs/tags/v$base\.\([0-9][0-9]*\)\$#\1#p" \
-            | sort -n | tail -n 1)
-          version="$base.$(( ${last:--1} + 1 ))"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          npm version "$version" --no-git-tag-version --allow-same-version
+      - name: Set version
+        run: npm version "${{ needs.version.outputs.version }}" --no-git-tag-version --allow-same-version
 
       - name: Typecheck
         run: npm run typecheck
@@ -84,10 +95,6 @@ jobs:
           npm run build
           npx electron-builder --linux --x64 --publish never
 
-      - name: Compute checksums
-        working-directory: dist
-        run: sha256sum *.deb *.tar.gz | tee SHA256SUMS
-
       - name: Upload packages
         uses: actions/upload-artifact@v7
         with:
@@ -95,12 +102,109 @@ jobs:
           path: |
             dist/*.deb
             dist/*.tar.gz
-            dist/SHA256SUMS
+          if-no-files-found: error
+
+  mac:
+    name: Build macOS package (${{ matrix.arch }})
+    needs: version
+    strategy:
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-15
+          - arch: x64
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Pin npm
+        run: npm install -g npm@11.6.1
+
+      # node-pty ships macOS prebuilds: nothing is compiled here.
+      - name: Install dependencies
+        run: npm ci
+
+      # electron-builder packages this Electron (electronDist), so each
+      # architecture is built on a runner of that architecture.
+      - name: Download Electron
+        run: npm run electron:install
+
+      - name: Set version
+        run: npm version "${{ needs.version.outputs.version }}" --no-git-tag-version --allow-same-version
+
+      # Without an Apple Developer ID the app is signed ad hoc (required on Apple
+      # Silicon). Add the secrets below to sign with a Developer ID and notarize:
+      # electron-builder picks them up from the environment.
+      - name: Build package
+        env:
+          CSC_LINK: ${{ secrets.MAC_CERTIFICATE_P12_BASE64 }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          npm run build
+          identity=()
+          if [ -z "$CSC_LINK" ]; then
+            unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
+            identity=(-c.mac.identity=-)
+          fi
+          npx electron-builder --mac --${{ matrix.arch }} --publish never "${identity[@]}"
+
+      # Nobody tests the macOS build on a real Mac before it ships: check here that
+      # the app bundle is consistent and starts, and that its native terminal module
+      # and bundled language server run on this architecture.
+      - name: Smoke test
+        run: |
+          app=$(ls -d dist/mac*/carlito.app)
+          exe="$app/Contents/MacOS/carlito"
+          unpacked="$app/Contents/Resources/app.asar.unpacked/node_modules"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          file "$exe" | tee /dev/stderr | grep -q "${{ matrix.arch == 'arm64' && 'arm64' || 'x86_64' }}"
+
+          ELECTRON_RUN_AS_NODE=1 "$exe" -e '
+            const pty = require(process.argv[1]);
+            const term = pty.spawn("/bin/echo", ["pty-ok"], {});
+            let out = "";
+            term.onData((data) => (out += data));
+            term.onExit(() => {
+              if (!out.includes("pty-ok")) { console.error("unexpected pty output:", out); process.exit(1); }
+              console.log("node-pty ok");
+            });
+            setTimeout(() => { console.error("node-pty timed out"); process.exit(1); }, 10000);
+          ' "$unpacked/node-pty"
+
+          ELECTRON_RUN_AS_NODE=1 "$exe" "$unpacked/typescript-language-server/lib/cli.mjs" --version
+
+          "$exe" "$PWD" > "$RUNNER_TEMP/carlito.log" 2>&1 &
+          pid=$!
+          sleep 20
+          if ! kill -0 "$pid" 2>/dev/null; then
+            cat "$RUNNER_TEMP/carlito.log"
+            echo "Carlito exited during startup"
+            exit 1
+          fi
+          kill "$pid"
+          cat "$RUNNER_TEMP/carlito.log"
+
+      - name: Upload package
+        uses: actions/upload-artifact@v7
+        with:
+          name: carlito-mac-${{ matrix.arch }}
+          path: dist/*.dmg
           if-no-files-found: error
 
   release:
     name: Publish GitHub release
-    needs: linux
+    needs: [version, linux, mac]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     permissions:
@@ -115,15 +219,21 @@ jobs:
       - name: Download packages
         uses: actions/download-artifact@v8
         with:
-          name: carlito-linux-x64
+          pattern: carlito-*
+          merge-multiple: true
           path: dist
+
+      # One file for every package: the Linux self-update reads it to verify the .deb.
+      - name: Compute checksums
+        working-directory: dist
+        run: sha256sum *.deb *.tar.gz *.dmg | tee SHA256SUMS
 
       # One line per commit since the previous release tag (merge commits of
       # the dev -> main PRs are skipped), instead of GitHub's one line per PR.
       - name: Write release notes
         env:
           GH_REPO: ${{ github.repository }}
-          VERSION: ${{ needs.linux.outputs.version }}
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
           notes="$RUNNER_TEMP/notes.md"
           prev=$(git describe --tags --abbrev=0 --match 'v*' "$GITHUB_SHA^" 2>/dev/null || true)
@@ -141,7 +251,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          VERSION: ${{ needs.linux.outputs.version }}
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
           tag="v$VERSION"
           if gh release view "$tag" > /dev/null 2>&1; then
