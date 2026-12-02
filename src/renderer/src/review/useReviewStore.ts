@@ -78,6 +78,8 @@ export interface ReviewBubble {
   initialDraft: string;
   /** The dictated text is on the way: the bubble must not be replaced. */
   dictating?: boolean;
+  /** What opened a new comment: the comment shortcut, or a selection in review mode. */
+  openedBy?: 'shortcut' | 'selection';
 }
 
 /** Past this many stacked comments, the Comments view suggests sending or clearing. */
@@ -103,6 +105,7 @@ interface OpenBubbleInput {
   selectedText: string;
   editingId?: string;
   draft?: string;
+  openedBy?: 'shortcut' | 'selection';
 }
 
 interface ReviewState {

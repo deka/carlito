@@ -4,6 +4,7 @@ import {
   defaultUserConfig,
   type CarloAgentConfig,
   type CarloAgentPermissions,
+  type CarloSpeechAutoStart,
   type CarloSpeechConfig,
   type CarloThemeId,
   type CarloUserConfig,
@@ -25,9 +26,9 @@ function speechCommandLine(speech: CarloSpeechConfig | null): string {
   return speech ? [speech.command, ...speech.args].join(' ') : '';
 }
 
-function speechFromCommandLine(line: string): CarloSpeechConfig | null {
+function speechFromCommandLine(line: string, autoStart: CarloSpeechAutoStart): CarloSpeechConfig | null {
   const [command, ...args] = line.trim().split(/\s+/).filter(Boolean);
-  return command ? { command, args } : null;
+  return command ? { command, args, autoStart } : null;
 }
 
 export function SettingsPanel() {
@@ -41,6 +42,7 @@ export function SettingsPanel() {
   const [agentLine, setAgentLine] = useState(() => agentCommandLine(config.agent));
   const [agentPermissions, setAgentPermissions] = useState<CarloAgentPermissions>(config.agent?.permissions ?? 'allow-all');
   const [speechLine, setSpeechLine] = useState(() => speechCommandLine(config.speech));
+  const [speechAutoStart, setSpeechAutoStart] = useState<CarloSpeechAutoStart>(config.speech?.autoStart ?? 'off');
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
@@ -49,6 +51,7 @@ export function SettingsPanel() {
     setAgentLine(agentCommandLine(config.agent));
     setAgentPermissions(config.agent?.permissions ?? 'allow-all');
     setSpeechLine(speechCommandLine(config.speech));
+    setSpeechAutoStart(config.speech?.autoStart ?? 'off');
   }, [config, isOpen]);
 
   if (!isOpen) return null;
@@ -61,7 +64,9 @@ export function SettingsPanel() {
         agent: agentFromCommandLine(agentLine, draft.agent, agentPermissions),
         // An untouched line keeps the args as written in the config file (they may hold spaces).
         speech:
-          speechLine === speechCommandLine(draft.speech) ? draft.speech : speechFromCommandLine(speechLine),
+          speechLine === speechCommandLine(draft.speech) && draft.speech
+            ? { ...draft.speech, autoStart: speechAutoStart }
+            : speechFromCommandLine(speechLine, speechAutoStart),
       });
       closeSettings();
     } catch (error) {
@@ -77,6 +82,7 @@ export function SettingsPanel() {
     setAgentLine('');
     setAgentPermissions('allow-all');
     setSpeechLine('');
+    setSpeechAutoStart('off');
   }
 
   return (
@@ -282,6 +288,19 @@ export function SettingsPanel() {
           Adds a microphone button to comments. The recording is passed as a WAV file, at{' '}
           <code>{'{file}'}</code> or at the end.
         </p>
+
+        <label className="settings-field">
+          <span>Start dictation</span>
+          <select
+            disabled={isLoading || isSaving || speechLine.trim().length === 0}
+            onChange={(event) => setSpeechAutoStart(event.target.value as CarloSpeechAutoStart)}
+            value={speechAutoStart}
+          >
+            <option value="off">With the microphone button</option>
+            <option value="shortcut">As soon as a comment opens with Ctrl+Alt+C</option>
+            <option value="always">As soon as any new comment opens</option>
+          </select>
+        </label>
 
         {configPath ? <p className="settings-path">Config file: {configPath}</p> : null}
 

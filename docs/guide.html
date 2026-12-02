@@ -100,6 +100,7 @@ ln -sfn "$PWD/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8" parakeet-v3</code></pr
 ~/.local/bin/sherpa-onnx-offline --encoder=encoder.int8.onnx --decoder=decoder.int8.onnx --joiner=joiner.int8.onnx --tokens=tokens.txt --model-type=nemo_transducer test_wavs/fr.wav 2>/dev/null</code></pre>
 <h3>3. Connect it to Carlito</h3><p>Open the settings (<kbd>Ctrl</kbd>+<kbd>,</kbd>) and paste this as the <strong>Dictation command</strong>:</p><pre><code>~/.local/bin/sherpa-onnx-offline --encoder=~/.local/share/sherpa-onnx/parakeet-v3/encoder.int8.onnx --decoder=~/.local/share/sherpa-onnx/parakeet-v3/decoder.int8.onnx --joiner=~/.local/share/sherpa-onnx/parakeet-v3/joiner.int8.onnx --tokens=~/.local/share/sherpa-onnx/parakeet-v3/tokens.txt --model-type=nemo_transducer</code></pre>
 <p>A microphone button now shows in the comment bubble. Click it and speak: the text shows in the comment as you talk. Press <kbd>Enter</kbd> or click Send to send it right away, or click the microphone again to read it over first. <kbd>Esc</kbd> drops the recording.</p>
+<p>To skip the click, set <b>Start dictation</b> in the settings: listening then starts as soon as a comment opens with <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>C</kbd>, or for every new comment.</p>
 <div class="note">Any other speech-to-text program works too: Carlito gives it a WAV file (at <code>{file}</code> in the command, or at the end) and takes the text it prints.</div>
 
 <h2 id="shortcuts">Keyboard shortcuts</h2>

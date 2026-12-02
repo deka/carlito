@@ -222,6 +222,16 @@ function Bubble({ bubble }: { bubble: ReviewBubble }) {
   const send = dictation.state === 'idle' ? submitBubble : dictation.send;
   const canDictate = useSettingsStore((state) => state.config.speech !== null) && !working;
   const editing = Boolean(bubble.editingId);
+  const autoStart = useSettingsStore((state) => state.config.speech?.autoStart ?? 'off');
+  // A new comment can start listening right away (Settings → Start dictation).
+  const listenOnOpen =
+    canDictate &&
+    !editing &&
+    (autoStart === 'always' || (autoStart === 'shortcut' && bubble.openedBy === 'shortcut'));
+  const listenOnOpenRef = useRef(listenOnOpen);
+  useEffect(() => {
+    if (listenOnOpenRef.current) dictationRef.current.toggle();
+  }, []);
   const action = followed
     ? 'Reply'
     : editing
