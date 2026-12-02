@@ -24,6 +24,14 @@ You don't need to be a developer. You need to know what you want.
 2. **Say what you want.** Type your comment, or dictate it. Your agent receives it along with exactly what you pointed at.
 3. **Review the result.** Each comment shows ✓ when it's handled, or ? with the agent's question right under it when it needs a decision. You review your agent's work the way you'd review a colleague's.
 
+<table>
+<tr>
+<td width="33%" valign="top"><img src="./assets/shot-comment.png" alt="A comment bubble on a selected function: Rename with clear names"><br><b>1. Point and comment.</b> Select the code, write or dictate what you want.</td>
+<td width="33%" valign="top"><img src="./assets/shot-question.png" alt="The comment shows a question mark and the agent's question, with an Answer button"><br><b>2. Answer if it asks.</b> A ? and the agent's question appear right under your comment.</td>
+<td width="33%" valign="top"><img src="./assets/shot-changes.png" alt="The renamed function with changed lines marked in the margin and the Source Control panel"><br><b>3. See what changed.</b> Changed lines are marked in the margin, ready to commit.</td>
+</tr>
+</table>
+
 ## Everything you need
 
 <table>
