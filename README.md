@@ -69,6 +69,8 @@ tar xzf carlito-<version>.tar.gz
 ./carlito-<version>/carlito
 ```
 
+On macOS or Windows? Give a 👍 to the [macOS](https://github.com/deka/carlito/issues/39) or [Windows](https://github.com/deka/carlito/issues/40) request: the most requested platform comes next.
+
 ## Getting started
 
 Start Carlito from the applications menu, or from a terminal:
