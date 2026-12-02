@@ -37,3 +37,4 @@ linux:
 deb:
   packageName: carlito
 npmRebuild: false
+afterPack: packaging/after-pack.cjs
