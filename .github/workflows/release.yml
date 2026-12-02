@@ -172,6 +172,13 @@ jobs:
           codesign --verify --deep --strict --verbose=2 "$app"
           file "$exe" | tee /dev/stderr | grep -q "${{ matrix.arch == 'arm64' && 'arm64' || 'x86_64' }}"
 
+          # Which native build node-pty loads, and whether its helper can run.
+          ls -l "$unpacked"/node-pty/prebuilds/darwin-*/ "$unpacked"/node-pty/build/Release/ 2>&1 || true
+          for helper in "$unpacked"/node-pty/prebuilds/darwin-*/spawn-helper; do
+            codesign -dv "$helper" 2>&1 | head -3 || true
+            "$helper"; echo "spawn-helper exit=$?"
+          done
+
           ELECTRON_RUN_AS_NODE=1 "$exe" -e '
             const pty = require(process.argv[1]);
             const term = pty.spawn("/bin/echo", ["pty-ok"], {});
