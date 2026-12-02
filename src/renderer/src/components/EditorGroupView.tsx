@@ -18,6 +18,7 @@ const TerminalView = lazy(() => import('./TerminalView').then((module) => ({ def
 const MarkdownPreview = lazy(() => import('./MarkdownPreview').then((module) => ({ default: module.MarkdownPreview })));
 const ImagePreview = lazy(() => import('./preview/ImagePreview').then((module) => ({ default: module.ImagePreview })));
 const PdfPreview = lazy(() => import('./preview/PdfPreview').then((module) => ({ default: module.PdfPreview })));
+const MediaPreview = lazy(() => import('./preview/MediaPreview').then((module) => ({ default: module.MediaPreview })));
 const PreviewFindBar = lazy(() => import('./preview/PreviewFindBar').then((module) => ({ default: module.PreviewFindBar })));
 
 interface Props {
@@ -61,6 +62,8 @@ export function EditorGroupView({ groupId, warmEditor }: Props) {
         return <ImagePreview groupId={groupId} />;
       case 'pdf':
         return <PdfPreview groupId={groupId} />;
+      case 'media':
+        return <MediaPreview groupId={groupId} />;
       case 'empty':
       case 'source':
       case 'inline-preview':

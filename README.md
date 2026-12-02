@@ -1,73 +1,93 @@
-# Carlito
+<div align="center">
 
-> Everything you need, nothing in the way. The AI-assisted workspace.
->
-> **[deka.github.io/carlito](https://deka.github.io/carlito/)**
+<a href="https://deka.github.io/carlito/"><img src="./assets/social-preview.png" alt="Carlito, the AI-assisted workspace. Everything you need, nothing in the way." width="100%"></a>
 
-![Carlito](./assets/carlito.svg)
+[![Latest release](https://img.shields.io/github/v/release/deka/carlito?label=release)](https://github.com/deka/carlito/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Platform: Linux](https://img.shields.io/badge/platform-Linux-informational)](#install)
+[![Agents](https://img.shields.io/badge/agents-Claude_Code_%C2%B7_Codex_%C2%B7_Gemini_CLI_%C2%B7_OpenCode-8a6fdf)](#everything-you-need)
 
-Carlito is an AI-assisted workspace for building with AI. Open a folder, select anything on screen, leave a comment, typed or spoken, and your AI agent takes it from there. No prompts to write, no context to copy-paste: you review your agent's work the way you'd review a colleague's.
+**[⬇ Download](https://github.com/deka/carlito/releases/latest)** · **[Website](https://deka.github.io/carlito/)** · **[Guide](https://deka.github.io/carlito/guide.html)**
 
+### Select anything. Say what you want. Your agent does it.
+
+![Carlito demo: press Ctrl+Alt+C, select a button in the preview, dictate a comment, and the agent moves the button](./assets/carlito-demo.gif)
+
+No prompts to write, no context to copy-paste, no chat to babysit.<br>
 You don't need to be a developer. You need to know what you want.
 
-Everything is in the box. No extensions to hunt for, no account to create. Pick your agent once in the settings, open a folder, get to work.
+</div>
 
-It's free and open source (MIT), and runs on Linux.
+## How it works
 
-## Comment anything, your agent takes it from there
+1. **Point at it.** Select a sentence, a block of code or a passage in a Markdown preview. Or press `Ctrl+Alt+C` and drag over any area of the screen: an image, a diagram, a misaligned button.
+2. **Say what you want.** Type your comment, or dictate it. Your agent receives it along with exactly what you pointed at.
+3. **Review the result.** Each comment shows ✓ when it's handled, or ? with the agent's question right under it when it needs a decision. You review your agent's work the way you'd review a colleague's.
 
-**Select and comment.** Highlight a sentence, a paragraph or a block of code, in a file or in a Markdown preview. A bubble opens: write what you want and press `Enter`. Your agent receives the comment along with exactly what you pointed at.
+<table>
+<tr>
+<td width="33%" valign="top"><img src="./assets/shot-comment.png" alt="A comment bubble on a selected function: Rename with clear names"><br><b>1. Point and comment.</b> Select the code, write or dictate what you want.</td>
+<td width="33%" valign="top"><img src="./assets/shot-question.png" alt="The comment shows a question mark and the agent's question, with an Answer button"><br><b>2. Answer if it asks.</b> A ? and the agent's question appear right under your comment.</td>
+<td width="33%" valign="top"><img src="./assets/shot-changes.png" alt="The renamed function with changed lines marked in the margin and the Source Control panel"><br><b>3. See what changed.</b> Changed lines are marked in the margin, ready to commit.</td>
+</tr>
+</table>
 
-**If you can see it, you can talk about it.** Press `Ctrl+Alt+C` and drag over any area of the screen: an image, a diagram, a rendered page, a misaligned button. Your agent sees what you see.
+## Everything you need
 
-**Talk instead of typing.** Dictate your comment, read it back, then send. Dictation works offline, on your machine, so what you say stays private; local models such as Parakeet are supported ([setup](https://deka.github.io/carlito/guide.html#dictation)).
-
-**One at a time or as a full review.** Send each comment right away, or collect a whole round of comments and send them together.
-
-**No chat to babysit.** Every comment keeps a simple status: ✓ when it's handled, ? when the agent needs a decision, with its question right under your comment. Let the agent work freely, or have it ask before acting.
-
-**Bring your own AI.** Claude Code, Codex, Gemini CLI, OpenCode and every agent compatible with ACP are supported; any command-line agent runs in the built-in terminal.
+<table>
+<tr>
+<td width="50%" valign="top"><b>Comment anything</b><br>Code, documents, Markdown previews, or any area of the screen. If you can see it, you can talk about it.</td>
+<td width="50%" valign="top"><b>Dictation that stays private</b><br>Speak instead of typing. Dictation works offline, on your machine; local models such as Parakeet are supported (<a href="https://deka.github.io/carlito/guide.html#dictation">setup</a>).</td>
+</tr>
+<tr>
+<td valign="top"><b>One comment or a full review</b><br>Send each comment right away, or collect a whole round and send it together. Let the agent work freely, or have it ask before acting.</td>
+<td valign="top"><b>Bring your own AI</b><br>Claude Code, Codex, Gemini CLI, OpenCode and every agent compatible with ACP are supported. Any command-line agent runs in the built-in terminal.</td>
+</tr>
+<tr>
+<td valign="top"><b>See the real thing</b><br>Markdown switches between source, preview and a rich editor. HTML, SVG, PDF and images open as previews, not as raw text.</td>
+<td valign="top"><b>See what changed</b><br>Everything your agent changed is marked in the margin. Save a version (commit), pull and push without leaving the window.</td>
+</tr>
+<tr>
+<td valign="top"><b>A built-in terminal</b><br>Terminal tabs with your usual shell, to run Claude Code, Codex, Aider or any command-line tool next to your work.</td>
+<td valign="top"><b>A real editor</b><br>The editor inside VS Code: draggable tabs, splits, workspace-wide find and replace, themes, quick open (<code>Ctrl+P</code>) and command palette (<code>Ctrl+Shift+P</code>).</td>
+</tr>
+<tr>
+<td valign="top"><b>Language intelligence</b><br>Completion, errors, go to definition and rename, out of the box for TypeScript, JavaScript and JSON.</td>
+<td valign="top"><b>Dev containers</b><br>Folders with a dev container can be reopened inside it.</td>
+</tr>
+</table>
 
 Today you comment code, Markdown documents and anything on screen. Next: every kind of text you write with AI.
 
-## Everything else you need
+## Nothing in the way
 
-**See the real thing.** Markdown switches in place between source, formatted preview and a rich editor. HTML, SVG, PDF and images open as previews, not as raw text.
+- **No chat window.** Your comments sit on your work, each with its own status.
+- **No extensions, no marketplace.** Everything is in the box. Pick your agent once, open a folder, get to work.
+- **No account, no telemetry.** Free and open source (MIT).
+- **No project files.** A folder is a project. Recent folders wait on the welcome screen.
+- **No clutter.** No menu bar, no title bar: the whole window is for your work.
+- **No upkeep.** Installed from the `.deb`, Carlito updates itself.
 
-**See what changed.** Everything your agent changed is marked in the margin. Source Control lists every change: save a version (commit), pull and push without leaving the window.
-
-**A built-in terminal.** Terminal tabs in a resizable bottom panel, running your usual shell. Start Claude Code, Codex, Aider or any command-line tool next to your work.
-
-**A real editor.** The editor inside VS Code, with tabs you can drag, side-by-side splits, find and replace across the whole workspace, color themes, quick open (`Ctrl+P`) and a command palette (`Ctrl+Shift+P`).
-
-**Language intelligence.** Completion, errors, go to definition and rename are supported, out of the box for TypeScript, JavaScript and JSON.
-
-**Dev containers.** Folders with a dev container can be reopened inside it.
-
-**Room for your work.** No menu bar, no title bar. Recent folders wait for you on the welcome screen.
-
-**Stays up to date.** Installed from the `.deb`, Carlito updates itself.
-
-## What you don't get
-
-No chat window, no marketplace, no extension system, no account, no project files, no telemetry. If something does not help you and your AI build, review and fix your work, it does not belong here.
+If something does not help you and your AI build, review and fix your work, it does not belong here.
 
 ## Install
 
-Download the latest package from the [Releases page](https://github.com/deka/carlito/releases).
+Download the latest package from the [Releases page](https://github.com/deka/carlito/releases/latest), then, from the folder you downloaded it to:
 
 On Debian / Ubuntu:
 
 ```sh
-sudo apt install ./carlito_<version>_amd64.deb
+sudo apt install ./carlito_*_amd64.deb
 ```
 
 On other Linux distributions:
 
 ```sh
-tar xzf carlito-<version>.tar.gz
-./carlito-<version>/carlito
+tar xzf carlito-*.tar.gz
+./carlito-*/carlito
 ```
+
+On macOS or Windows? Give a 👍 to the [macOS](https://github.com/deka/carlito/issues/39) or [Windows](https://github.com/deka/carlito/issues/40) request: the most requested platform comes next.
 
 ## Getting started
 
