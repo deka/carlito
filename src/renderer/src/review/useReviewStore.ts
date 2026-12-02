@@ -76,6 +76,8 @@ export interface ReviewBubble {
   editingId?: string;
   /** The draft the bubble opened with: unchanged, the bubble holds nothing to lose. */
   initialDraft: string;
+  /** The dictated text is on the way: the bubble must not be replaced. */
+  dictating?: boolean;
 }
 
 /** Past this many stacked comments, the Comments view suggests sending or clearing. */
@@ -120,7 +122,7 @@ interface ReviewState {
   setCapturing: (capturing: boolean) => void;
   cancelCapture: () => void;
   openBubble: (bubble: OpenBubbleInput) => void;
-  updateBubble: (patch: Partial<Pick<ReviewBubble, 'draft' | 'includeImage'>>) => void;
+  updateBubble: (patch: Partial<Pick<ReviewBubble, 'draft' | 'includeImage' | 'dictating'>>) => void;
   closeBubble: () => void;
   /** Enter in the bubble: save an edit, stack (multiple mode) or send (otherwise). Returns the comment to send now. */
   submitBubble: () => StackedComment | undefined;
@@ -263,5 +265,6 @@ export const useReviewStore = create<ReviewState>((set, get) => ({
 /** True when the open bubble holds a note that closing it would lose. */
 export function hasReviewDraft(): boolean {
   const bubble = useReviewStore.getState().bubble;
+  if (bubble?.dictating) return true;
   return Boolean(bubble?.draft.trim()) && bubble?.draft !== bubble?.initialDraft;
 }

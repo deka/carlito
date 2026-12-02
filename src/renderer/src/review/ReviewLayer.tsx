@@ -215,7 +215,11 @@ function Bubble({ bubble }: { bubble: ReviewBubble }) {
       : undefined,
   );
   const working = followed?.status === 'sent';
-  const canSend = bubble.draft.trim().length > 0 && !working && dictation.state === 'idle';
+  // While talking, Send stops the dictation and sends once the text is in.
+  const canSend =
+    !working &&
+    (dictation.state === 'idle' ? bubble.draft.trim().length > 0 : !dictation.sending);
+  const send = dictation.state === 'idle' ? submitBubble : dictation.send;
   const canDictate = useSettingsStore((state) => state.config.speech !== null) && !working;
   const editing = Boolean(bubble.editingId);
   const action = followed
@@ -299,6 +303,8 @@ function Bubble({ bubble }: { bubble: ReviewBubble }) {
               : 'What should the agent know or do here?'
         }
         value={bubble.draft}
+        // The dictated text is being written in: typing now would land in the wrong place.
+        readOnly={dictation.state !== 'idle'}
         onChange={(event) => store.updateBubble({ draft: event.target.value })}
         onKeyDown={(event) => {
           const copyKey =
@@ -313,11 +319,9 @@ function Bubble({ bubble }: { bubble: ReviewBubble }) {
             store.closeBubble();
           } else if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
             event.preventDefault();
-            if (dictation.state === 'recording') {
-              // Enter while talking ends the dictation, it does not send yet.
-              dictation.toggle();
-            } else if (dictation.state === 'transcribing') {
-              // Wait for the text before sending.
+            if (dictation.state !== 'idle') {
+              // Enter while talking stops the dictation and sends once the text is in.
+              dictation.send();
             } else if (event.altKey) {
               // Alt+Enter adds a line (a textarea does not do it by itself).
               const textarea = event.currentTarget;
@@ -332,10 +336,12 @@ function Bubble({ bubble }: { bubble: ReviewBubble }) {
       <div className="review-bubble-footer">
         {dictation.state === 'recording' ? (
           <span className="review-dictation-state">
-            Listening… <kbd>Enter</kbd> done · <kbd>Esc</kbd> cancel
+            Listening… <kbd>Enter</kbd> send · <kbd>Esc</kbd> cancel
           </span>
         ) : dictation.state === 'transcribing' ? (
-          <span className="review-dictation-state">Transcribing…</span>
+          <span className="review-dictation-state">
+            {dictation.sending ? 'Transcribing, then sending…' : 'Transcribing…'}
+          </span>
         ) : dictation.error ? (
           <span className="review-dictation-error" title={dictation.error}>
             Dictation failed: {dictation.error}
@@ -352,8 +358,8 @@ function Bubble({ bubble }: { bubble: ReviewBubble }) {
               className={`review-secondary review-mic${dictation.state === 'idle' ? '' : ` review-mic-${dictation.state}`}`}
               disabled={dictation.state === 'transcribing'}
               aria-pressed={dictation.state === 'recording'}
-              title={dictation.state === 'recording' ? 'Stop and transcribe' : 'Dictate'}
-              aria-label={dictation.state === 'recording' ? 'Stop and transcribe' : 'Dictate'}
+              title={dictation.state === 'recording' ? 'Stop, without sending' : 'Dictate'}
+              aria-label={dictation.state === 'recording' ? 'Stop, without sending' : 'Dictate'}
               onMouseDown={(event) => event.preventDefault() /* keep the caret in the note */}
               onClick={dictation.toggle}
             >
@@ -387,7 +393,7 @@ function Bubble({ bubble }: { bubble: ReviewBubble }) {
               Stop
             </button>
           ) : null}
-          <button type="button" className="review-send" disabled={!canSend} onClick={submitBubble}>
+          <button type="button" className="review-send" disabled={!canSend} onClick={send}>
             {!editing && mode === 'multiple' ? stackIcon : null}
             {action} <kbd>↵</kbd>
           </button>
@@ -399,48 +405,101 @@ function Bubble({ bubble }: { bubble: ReviewBubble }) {
 
 type DictationState = 'idle' | 'recording' | 'transcribing';
 
+/** How often a preview may start, and how much new speech it waits for. */
+const previewTickMs = 400;
+const previewNewSeconds = 1;
+
 /**
- * Microphone → speech-to-text program → text inserted at the caret of the note.
+ * Microphone → speech-to-text program → text in the note, at the caret.
+ * While talking, what was said so far is transcribed again and again and shown in the
+ * note; the final transcription replaces it when the dictation stops.
  * Unmounting (bubble closed or sent) drops any recording or pending result.
  */
 function useDictation(textareaRef: { current: HTMLTextAreaElement | null }) {
   const [state, setState] = useState<DictationState>('idle');
   const [error, setError] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
   const recording = useRef<Recording | null>(null);
   // Bumped by cancel and unmount so a late transcription is ignored.
   const generation = useRef(0);
+  // Where the dictated text sits in the note, and what the dictation replaced there.
+  const range = useRef<{ start: number; length: number; replaced: string } | null>(null);
+  const previewTimer = useRef<number | null>(null);
+  const sendAfter = useRef(false);
+
+  const stopPreviews = () => {
+    if (previewTimer.current !== null) window.clearInterval(previewTimer.current);
+    previewTimer.current = null;
+  };
 
   useEffect(
     () => () => {
       generation.current++;
+      stopPreviews();
       recording.current?.cancel();
       recording.current = null;
     },
     [],
   );
 
-  const insert = (text: string) => {
+  /** Puts `text` in the dictated range, in place of what was there. */
+  const place = (text: string) => {
     const textarea = textareaRef.current;
-    if (!textarea || !text) return;
-    const start = textarea.selectionStart;
-    textarea.setRangeText(
-      joinDictated(textarea.value.slice(0, start), text),
-      start,
-      textarea.selectionEnd,
-      'end',
-    );
+    const current = range.current;
+    if (!textarea || !current) return;
+    textarea.setRangeText(text, current.start, current.start + current.length, 'end');
+    current.length = text.length;
     useReviewStore.getState().updateBubble({ draft: textarea.value });
-    textarea.focus();
   };
+
+  const placeDictated = (text: string) => {
+    const textarea = textareaRef.current;
+    const current = range.current;
+    if (!textarea || !current || !text) return;
+    place(joinDictated(textarea.value.slice(0, current.start), text));
+  };
+
+  // A new selection while the text is on the way would replace the bubble and lose it.
+  // While listening, the preview text in the note protects the bubble once there is some.
+  useEffect(() => {
+    useReviewStore.getState().updateBubble({ dictating: state === 'transcribing' });
+  }, [state]);
 
   const fail = (reason: unknown) => {
     setError(reason instanceof Error ? reason.message : String(reason));
+    setSending(false);
     setState('idle');
   };
 
+  const preview = (run: number, current: Recording) => {
+    let busy = false;
+    let previewed = 0;
+    previewTimer.current = window.setInterval(() => {
+      if (busy || current.seconds() - previewed < previewNewSeconds) return;
+      busy = true;
+      previewed = current.seconds();
+      void window.api.speech
+        .transcribe(current.snapshot())
+        .then((result) => {
+          // Stopped meanwhile: the final transcription has taken over.
+          if (run !== generation.current || recording.current !== current) return;
+          if (result.ok) placeDictated(result.text);
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          busy = false;
+        });
+    }, previewTickMs);
+  };
+
   const begin = async (run: number) => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
     setError(null);
+    sendAfter.current = false;
+    setSending(false);
     setState('recording');
+    const { selectionStart: start, selectionEnd: end, value } = textarea;
     try {
       const started = await startRecording();
       if (run !== generation.current) {
@@ -448,6 +507,8 @@ function useDictation(textareaRef: { current: HTMLTextAreaElement | null }) {
         return;
       }
       recording.current = started;
+      range.current = { start, length: end - start, replaced: value.slice(start, end) };
+      preview(run, started);
     } catch (reason) {
       if (run !== generation.current) return;
       fail(
@@ -461,35 +522,56 @@ function useDictation(textareaRef: { current: HTMLTextAreaElement | null }) {
   const finish = async (run: number) => {
     const current = recording.current;
     recording.current = null;
+    stopPreviews();
     if (!current) return;
     setState('transcribing');
     try {
-      const wav = await current.stop();
-      if (run !== generation.current) return;
-      const result = await window.api.speech.transcribe(wav);
+      const result = await window.api.speech.transcribe(current.stop());
       if (run !== generation.current) return;
       if (!result.ok) throw new Error(result.error);
       if (!result.text) throw new Error('no speech recognized');
+      placeDictated(result.text);
+      range.current = null;
+      setSending(false);
       setState('idle');
-      insert(result.text);
+      textareaRef.current?.focus();
+      if (sendAfter.current) submitBubble();
     } catch (reason) {
-      if (run === generation.current) fail(reason);
+      if (run !== generation.current) return;
+      // The preview, if any, stays in the note; nothing is sent.
+      range.current = null;
+      fail(reason);
     }
   };
 
   return {
     state,
     error,
+    /** Stop asked with sending after it: the note goes once the text is in. */
+    sending,
     toggle: () => {
       const run = generation.current;
       if (state === 'idle') void begin(run);
       // The microphone may still be opening: wait for it rather than lose the click.
       else if (state === 'recording' && recording.current) void finish(run);
     },
+    /** Stops talking and sends the note once the text is in, in one step. */
+    send: () => {
+      if (state === 'recording' && !recording.current) return;
+      sendAfter.current = true;
+      setSending(true);
+      if (state === 'recording') void finish(generation.current);
+    },
     cancel: () => {
       generation.current++;
+      stopPreviews();
       recording.current?.cancel();
       recording.current = null;
+      // The note goes back to what it was before talking.
+      if (range.current) place(range.current.replaced);
+      range.current = null;
+      sendAfter.current = false;
+      setSending(false);
       setState('idle');
       textareaRef.current?.focus();
     },
