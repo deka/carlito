@@ -111,12 +111,11 @@ jobs:
       # A failure on one architecture must not hide the result of the other.
       fail-fast: false
       matrix:
-        include:
-          - arch: arm64
-            runner: macos-15
-          - arch: x64
-            runner: macos-15-intel
-    runs-on: ${{ matrix.runner }}
+        arch: [arm64, x64]
+    # Both architectures are built on Intel: GitHub often has no Apple Silicon
+    # runner available (jobs get cancelled after a long queue), and a missing
+    # macOS package must not hold back the release.
+    runs-on: macos-15-intel
     steps:
       - name: Check out
         uses: actions/checkout@v5
@@ -134,9 +133,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # electron-builder packages this Electron (electronDist), so each
-      # architecture is built on a runner of that architecture.
+      # electron-builder packages this Electron (electronDist): download the one
+      # of the architecture being built.
       - name: Download Electron
+        env:
+          ELECTRON_INSTALL_ARCH: ${{ matrix.arch }}
         run: npm run electron:install
 
       - name: Set version
@@ -171,6 +172,13 @@ jobs:
           unpacked="$app/Contents/Resources/app.asar.unpacked/node_modules"
           codesign --verify --deep --strict --verbose=2 "$app"
           file "$exe" | tee /dev/stderr | grep -q "${{ matrix.arch == 'arm64' && 'arm64' || 'x86_64' }}"
+
+          # An Intel runner cannot run Apple Silicon code. The packaging is the
+          # same for both architectures, so the x64 run below covers it.
+          if [ "${{ matrix.arch }}" != x64 ]; then
+            echo "Built on Intel: skipping the run checks for ${{ matrix.arch }}."
+            exit 0
+          fi
 
           # Load node-pty from app.asar, like the app does: node-pty derives the path
           # of its spawn-helper by turning "app.asar" into "app.asar.unpacked".

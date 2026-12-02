@@ -13,8 +13,9 @@ asarUnpack:
   - node_modules/vscode-json-languageserver/**
   - node_modules/node-pty/**
 mac:
-  # One .dmg per architecture, each built on a runner of that architecture
-  # (electronDist is the Electron of the build machine).
+  # One .dmg per architecture. electronDist is the Electron that
+  # `npm run electron:install` downloaded: set ELECTRON_INSTALL_ARCH to build
+  # the other architecture.
   target:
     - dmg
   artifactName: ${productName}-${version}-mac-${arch}.${ext}
