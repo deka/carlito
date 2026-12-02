@@ -1,18 +1,29 @@
+<div align="center">
+
+<img src="./docs/favicon.svg" alt="" width="80">
+
 # Carlito
 
-> Everything you need, nothing in the way. The AI-assisted workspace.
->
-> **[deka.github.io/carlito](https://deka.github.io/carlito/)**
+**Everything you need, nothing in the way.**<br>
+The AI-assisted workspace.
+
+[![Latest release](https://img.shields.io/github/v/release/deka/carlito?label=release)](https://github.com/deka/carlito/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Platform: Linux](https://img.shields.io/badge/platform-Linux-informational)](#install)
+[![Agents](https://img.shields.io/badge/agents-Claude_Code_%C2%B7_Codex_%C2%B7_Gemini_CLI_%C2%B7_OpenCode-8a6fdf)](#comment-anything-your-agent-takes-it-from-there)
+
+**[⬇ Download](https://github.com/deka/carlito/releases/latest)** · **[Website](https://deka.github.io/carlito/)** · **[Guide](https://deka.github.io/carlito/guide.html)**
 
 ![Carlito demo: press Ctrl+Alt+C, select a button in the preview, dictate a comment, and the agent moves the button](./assets/carlito-demo.gif)
 
-Carlito is an AI-assisted workspace for building with AI. Open a folder, select anything on screen, leave a comment, typed or spoken, and your AI agent takes it from there. No prompts to write, no context to copy-paste: you review your agent's work the way you'd review a colleague's.
+**Select anything, say what you want, your agent does it.**<br>
+Then review its work the way you'd review a colleague's. No prompts to write, no context to copy-paste.
 
 You don't need to be a developer. You need to know what you want.
 
-Everything is in the box. No extensions to hunt for, no account to create. Pick your agent once in the settings, open a folder, get to work.
+No chat · No account · No extensions · No telemetry
 
-It's free and open source (MIT), and runs on Linux.
+</div>
 
 ## Comment anything, your agent takes it from there
 
@@ -32,21 +43,14 @@ Today you comment code, Markdown documents and anything on screen. Next: every k
 
 ## Everything else you need
 
-**See the real thing.** Markdown switches in place between source, formatted preview and a rich editor. HTML, SVG, PDF and images open as previews, not as raw text.
-
-**See what changed.** Everything your agent changed is marked in the margin. Source Control lists every change: save a version (commit), pull and push without leaving the window.
-
-**A built-in terminal.** Terminal tabs in a resizable bottom panel, running your usual shell. Start Claude Code, Codex, Aider or any command-line tool next to your work.
-
-**A real editor.** The editor inside VS Code, with tabs you can drag, side-by-side splits, find and replace across the whole workspace, color themes, quick open (`Ctrl+P`) and a command palette (`Ctrl+Shift+P`).
-
-**Language intelligence.** Completion, errors, go to definition and rename are supported, out of the box for TypeScript, JavaScript and JSON.
-
-**Dev containers.** Folders with a dev container can be reopened inside it.
-
-**Room for your work.** No menu bar, no title bar. Recent folders wait for you on the welcome screen.
-
-**Stays up to date.** Installed from the `.deb`, Carlito updates itself.
+- **See the real thing.** Markdown switches between source, preview and a rich editor. HTML, SVG, PDF and images open as previews.
+- **See what changed.** Your agent's changes are marked in the margin. Save a version (commit), pull and push without leaving the window.
+- **A built-in terminal.** Terminal tabs with your usual shell, to run Claude Code, Codex, Aider or any command-line tool.
+- **A real editor.** The editor inside VS Code: draggable tabs, splits, workspace-wide find and replace, themes, `Ctrl+P` and `Ctrl+Shift+P`.
+- **Language intelligence.** Completion, errors, go to definition and rename, out of the box for TypeScript, JavaScript and JSON.
+- **Dev containers.** Reopen a folder inside its dev container.
+- **Room for your work.** No menu bar, no title bar. Recent folders wait on the welcome screen.
+- **Stays up to date.** Installed from the `.deb`, Carlito updates itself.
 
 ## What you don't get
 
