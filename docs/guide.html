@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Guide: install and set up Carlito — Carlito</title>
-<meta name="description" content="Install Carlito on Linux, connect Claude Code, Codex, Gemini CLI or OpenCode, comment your work, set up offline dictation, and every keyboard shortcut.">
+<meta name="description" content="Install Carlito on Linux or macOS, connect Claude Code, Codex, Gemini CLI or OpenCode, comment your work, set up offline dictation, and every keyboard shortcut.">
 <link rel="canonical" href="https://deka.github.io/carlito/guide.html">
 <link rel="alternate" hreflang="en" href="https://deka.github.io/carlito/guide.html">
 <link rel="alternate" hreflang="fr" href="https://deka.github.io/carlito/fr/guide.html">
@@ -16,7 +16,7 @@
 <meta property="og:site_name" content="Carlito">
 <meta property="og:url" content="https://deka.github.io/carlito/guide.html">
 <meta property="og:title" content="Guide: install and set up Carlito — Carlito">
-<meta property="og:description" content="Install Carlito on Linux, connect Claude Code, Codex, Gemini CLI or OpenCode, comment your work, set up offline dictation, and every keyboard shortcut.">
+<meta property="og:description" content="Install Carlito on Linux or macOS, connect Claude Code, Codex, Gemini CLI or OpenCode, comment your work, set up offline dictation, and every keyboard shortcut.">
 <meta property="og:image" content="https://deka.github.io/carlito/social-preview.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
@@ -58,11 +58,14 @@
 <p class="sub" style="margin-bottom: 0;">Everything you need to get started: install, connect your agent, then comment your way through your work.</p>
 
 <h2 id="install">Install</h2>
-<p>Download the latest package from the <a href="https://github.com/deka/carlito/releases/latest">releases page</a>. Carlito runs on Linux.</p>
+<p>Download the latest package from the <a href="https://github.com/deka/carlito/releases/latest">releases page</a>. Carlito runs on Linux and macOS.</p>
 <h3>Debian / Ubuntu</h3><pre><code>sudo apt install ./carlito_&lt;version&gt;_amd64.deb</code></pre>
 <p>Installed this way, Carlito checks for new versions and updates itself.</p>
 <h3>Other Linux distributions</h3><pre><code>tar xzf carlito-&lt;version&gt;.tar.gz
 ./carlito-&lt;version&gt;/carlito</code></pre>
+<h3>macOS</h3><p>Open the <code>.dmg</code> for your Mac (<code>arm64</code> for Apple Silicon, <code>x64</code> for Intel) and drag Carlito to Applications. Carlito is not signed by Apple yet: the first time, macOS refuses to open it. Open <strong>System Settings › Privacy &amp; Security</strong> and click <strong>Open Anyway</strong>, or run:</p>
+<pre><code>xattr -dr com.apple.quarantine /Applications/carlito.app</code></pre>
+<p>To start Carlito from a terminal, run <strong>Shell Command: Install 'carlito' Command in PATH</strong> from the command palette (<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>). New versions are announced in the app; download them from the releases page.</p>
 <h3>Start it</h3><p>From the applications menu, or from a terminal:</p>
 <pre><code>carlito            # open the current folder
 carlito ~/project  # open a folder</code></pre>

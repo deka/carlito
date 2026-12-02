@@ -4,7 +4,7 @@
 
 [![Latest release](https://img.shields.io/github/v/release/deka/carlito?label=release)](https://github.com/deka/carlito/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![Platform: Linux](https://img.shields.io/badge/platform-Linux-informational)](#install)
+[![Platform: Linux · macOS](https://img.shields.io/badge/platform-Linux_%C2%B7_macOS-informational)](#install)
 [![Agents](https://img.shields.io/badge/agents-Claude_Code_%C2%B7_Codex_%C2%B7_Gemini_CLI_%C2%B7_OpenCode-8a6fdf)](#everything-you-need)
 
 **[⬇ Download](https://github.com/deka/carlito/releases/latest)** · **[Website](https://deka.github.io/carlito/)** · **[Guide](https://deka.github.io/carlito/guide.html)**
@@ -87,7 +87,13 @@ tar xzf carlito-*.tar.gz
 ./carlito-*/carlito
 ```
 
-On macOS or Windows? Give a 👍 to the [macOS](https://github.com/deka/carlito/issues/39) or [Windows](https://github.com/deka/carlito/issues/40) request: the most requested platform comes next.
+On macOS, open the `.dmg` for your Mac (`arm64` for Apple Silicon, `x64` for Intel) and drag Carlito to Applications. Carlito is not signed by Apple yet: the first time, macOS refuses to open it. Open **System Settings › Privacy & Security** and click **Open Anyway**, or run:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/carlito.app
+```
+
+On Windows? Give a 👍 to the [Windows request](https://github.com/deka/carlito/issues/40).
 
 ## Getting started
 
