@@ -65,7 +65,7 @@
 ./carlito-&lt;version&gt;/carlito</code></pre>
 <h3>macOS</h3><p>Open the <code>.dmg</code> for your Mac (<code>arm64</code> for Apple Silicon, <code>x64</code> for Intel) and drag Carlito to Applications. Carlito is not signed by Apple yet: the first time, macOS refuses to open it. Open <strong>System Settings › Privacy &amp; Security</strong> and click <strong>Open Anyway</strong>, or run:</p>
 <pre><code>xattr -dr com.apple.quarantine /Applications/carlito.app</code></pre>
-<p>To start Carlito from a terminal, run <strong>Shell Command: Install 'carlito' Command in PATH</strong> from the command palette (<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>). New versions are announced in the app; download them from the releases page.</p>
+<p>To start Carlito from a terminal, run <strong>Shell Command: Install 'carlito' Command in PATH</strong> from the command palette (<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>). New versions are announced in the app; download them from the releases page. On a Mac, the shortcuts this guide writes with <kbd>Ctrl</kbd> also work with <kbd>Cmd</kbd>.</p>
 <h3>Start it</h3><p>From the applications menu, or from a terminal:</p>
 <pre><code>carlito            # open the current folder
 carlito ~/project  # open a folder</code></pre>
@@ -90,11 +90,18 @@ carlito ~/project  # open a folder</code></pre>
 
 <h2 id="dictation">Dictation</h2>
 <p>Comments can be spoken instead of typed. Carlito does not ship a speech model: it uses one you install, and everything stays on your machine. We recommend <a href="https://github.com/k2-fsa/sherpa-onnx">sherpa-onnx</a> with NVIDIA's Parakeet v3 model: 25 European languages, punctuation included, fast on a regular processor (about 750 MB).</p>
-<h3>1. Install it</h3><pre><code>mkdir -p ~/.local/share/sherpa-onnx ~/.local/bin
+<h3>1. Install it</h3><p>On Linux:</p><pre><code>mkdir -p ~/.local/share/sherpa-onnx ~/.local/bin
 cd ~/.local/share/sherpa-onnx
 curl -L https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-v2.0.3-linux-x64-shared-no-tts.tar.bz2 | tar xj
 curl -L https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2 | tar xj
 ln -sf "$PWD/sherpa-onnx-v2.0.3-linux-x64-shared-no-tts/bin/sherpa-onnx-offline" ~/.local/bin/
+ln -sfn "$PWD/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8" parakeet-v3</code></pre>
+<p>On macOS:</p><pre><code>mkdir -p ~/.local/share/sherpa-onnx ~/.local/bin
+cd ~/.local/share/sherpa-onnx
+curl -L https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-v2.0.3-osx-universal2-shared.tar.bz2 | tar xj
+curl -L https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2 | tar xj
+printf '#!/bin/sh\nexec "%s" "$@"\n' "$PWD/sherpa-onnx-v2.0.3-osx-universal2-shared/bin/sherpa-onnx-offline" &gt; ~/.local/bin/sherpa-onnx-offline
+chmod +x ~/.local/bin/sherpa-onnx-offline
 ln -sfn "$PWD/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8" parakeet-v3</code></pre>
 <h3>2. Check that it works</h3><p>It should print a line containing a French sentence:</p><pre><code>cd ~/.local/share/sherpa-onnx/parakeet-v3
 ~/.local/bin/sherpa-onnx-offline --encoder=encoder.int8.onnx --decoder=decoder.int8.onnx --joiner=joiner.int8.onnx --tokens=tokens.txt --model-type=nemo_transducer test_wavs/fr.wav 2>/dev/null</code></pre>
