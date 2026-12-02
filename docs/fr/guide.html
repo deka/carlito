@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Guide : installer et configurer Carlito — Carlito</title>
-<meta name="description" content="Installer Carlito sous Linux, connecter Claude Code, Codex, Gemini CLI ou OpenCode, commenter votre travail, configurer la dictée hors ligne, et tous les raccourcis clavier.">
+<meta name="description" content="Installer Carlito sous Linux ou macOS, connecter Claude Code, Codex, Gemini CLI ou OpenCode, commenter votre travail, configurer la dictée hors ligne, et tous les raccourcis clavier.">
 <link rel="canonical" href="https://deka.github.io/carlito/fr/guide.html">
 <link rel="alternate" hreflang="en" href="https://deka.github.io/carlito/guide.html">
 <link rel="alternate" hreflang="fr" href="https://deka.github.io/carlito/fr/guide.html">
@@ -16,7 +16,7 @@
 <meta property="og:site_name" content="Carlito">
 <meta property="og:url" content="https://deka.github.io/carlito/fr/guide.html">
 <meta property="og:title" content="Guide : installer et configurer Carlito — Carlito">
-<meta property="og:description" content="Installer Carlito sous Linux, connecter Claude Code, Codex, Gemini CLI ou OpenCode, commenter votre travail, configurer la dictée hors ligne, et tous les raccourcis clavier.">
+<meta property="og:description" content="Installer Carlito sous Linux ou macOS, connecter Claude Code, Codex, Gemini CLI ou OpenCode, commenter votre travail, configurer la dictée hors ligne, et tous les raccourcis clavier.">
 <meta property="og:image" content="https://deka.github.io/carlito/social-preview.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
@@ -58,11 +58,14 @@
 <p class="sub" style="margin-bottom: 0;">Tout ce qu'il faut pour démarrer : installer, connecter votre agent, puis commenter votre travail.</p>
 
 <h2 id="install">Installation</h2>
-<p>Téléchargez la dernière version sur la <a href="https://github.com/deka/carlito/releases/latest">page des releases</a>. Carlito fonctionne sous Linux.</p>
+<p>Téléchargez la dernière version sur la <a href="https://github.com/deka/carlito/releases/latest">page des releases</a>. Carlito fonctionne sous Linux et macOS.</p>
 <h3>Debian / Ubuntu</h3><pre><code>sudo apt install ./carlito_&lt;version&gt;_amd64.deb</code></pre>
 <p>Installé ainsi, Carlito vérifie les nouvelles versions et se met à jour tout seul.</p>
 <h3>Autres distributions Linux</h3><pre><code>tar xzf carlito-&lt;version&gt;.tar.gz
 ./carlito-&lt;version&gt;/carlito</code></pre>
+<h3>macOS</h3><p>Ouvrez le <code>.dmg</code> correspondant à votre Mac (<code>arm64</code> pour Apple Silicon, <code>x64</code> pour Intel) et glissez Carlito dans Applications. Carlito n'est pas encore signé par Apple : la première fois, macOS refuse de l'ouvrir. Ouvrez <strong>Réglages Système › Confidentialité et sécurité</strong> et cliquez sur <strong>Ouvrir quand même</strong>, ou lancez :</p>
+<pre><code>xattr -dr com.apple.quarantine /Applications/carlito.app</code></pre>
+<p>Pour lancer Carlito depuis un terminal, exécutez <strong>Shell Command: Install 'carlito' Command in PATH</strong> depuis la palette de commandes (<kbd>Cmd</kbd>+<kbd>Maj</kbd>+<kbd>P</kbd>). Les nouvelles versions sont annoncées dans l'application ; téléchargez-les depuis la page des releases. Sur Mac, les raccourcis écrits avec <kbd>Ctrl</kbd> dans ce guide fonctionnent aussi avec <kbd>Cmd</kbd>.</p>
 <h3>Le lancer</h3><p>Depuis le menu des applications, ou depuis un terminal :</p>
 <pre><code>carlito                # ouvrir le dossier courant
 carlito ~/mon-projet   # ouvrir un dossier</code></pre>
@@ -87,11 +90,18 @@ carlito ~/mon-projet   # ouvrir un dossier</code></pre>
 
 <h2 id="dictation">Dictée</h2>
 <p>Les commentaires peuvent se dicter au lieu de se taper. Carlito n'embarque pas de modèle vocal : il utilise celui que vous installez, et tout reste sur votre machine. Nous recommandons <a href="https://github.com/k2-fsa/sherpa-onnx">sherpa-onnx</a> avec le modèle Parakeet v3 de NVIDIA : 25 langues européennes, ponctuation comprise, rapide sur un processeur ordinaire (environ 750 Mo).</p>
-<h3>1. L'installer</h3><pre><code>mkdir -p ~/.local/share/sherpa-onnx ~/.local/bin
+<h3>1. L'installer</h3><p>Sous Linux :</p><pre><code>mkdir -p ~/.local/share/sherpa-onnx ~/.local/bin
 cd ~/.local/share/sherpa-onnx
 curl -L https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-v2.0.3-linux-x64-shared-no-tts.tar.bz2 | tar xj
 curl -L https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2 | tar xj
 ln -sf "$PWD/sherpa-onnx-v2.0.3-linux-x64-shared-no-tts/bin/sherpa-onnx-offline" ~/.local/bin/
+ln -sfn "$PWD/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8" parakeet-v3</code></pre>
+<p>Sous macOS :</p><pre><code>mkdir -p ~/.local/share/sherpa-onnx ~/.local/bin
+cd ~/.local/share/sherpa-onnx
+curl -L https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-v2.0.3-osx-universal2-shared.tar.bz2 | tar xj
+curl -L https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2 | tar xj
+printf '#!/bin/sh\nexec "%s" "$@"\n' "$PWD/sherpa-onnx-v2.0.3-osx-universal2-shared/bin/sherpa-onnx-offline" &gt; ~/.local/bin/sherpa-onnx-offline
+chmod +x ~/.local/bin/sherpa-onnx-offline
 ln -sfn "$PWD/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8" parakeet-v3</code></pre>
 <h3>2. Vérifier qu'il fonctionne</h3><p>La commande doit afficher une ligne contenant une phrase en français :</p><pre><code>cd ~/.local/share/sherpa-onnx/parakeet-v3
 ~/.local/bin/sherpa-onnx-offline --encoder=encoder.int8.onnx --decoder=decoder.int8.onnx --joiner=joiner.int8.onnx --tokens=tokens.txt --model-type=nemo_transducer test_wavs/fr.wav 2>/dev/null</code></pre>
