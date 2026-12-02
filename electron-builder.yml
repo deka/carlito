@@ -13,10 +13,21 @@ asarUnpack:
   - node_modules/vscode-json-languageserver/**
   - node_modules/node-pty/**
 mac:
+  # One .dmg per architecture. electronDist is the Electron that
+  # `npm run electron:install` downloaded: set ELECTRON_INSTALL_ARCH to build
+  # the other architecture.
   target:
-    - zip
+    - dmg
+  artifactName: ${productName}-${version}-mac-${arch}.${ext}
+  category: public.app-category.developer-tools
+  minimumSystemVersion: '12.0'
+  hardenedRuntime: true
+  entitlements: packaging/entitlements.mac.plist
+  entitlementsInherit: packaging/entitlements.mac.plist
   extendInfo:
     NSMicrophoneUsageDescription: Carlito records your voice when you dictate a comment.
+dmg:
+  artifactName: ${productName}-${version}-mac-${arch}.${ext}
 linux:
   target:
     - deb
@@ -27,3 +38,4 @@ linux:
 deb:
   packageName: carlito
 npmRebuild: false
+afterPack: packaging/after-pack.cjs

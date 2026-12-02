@@ -35,7 +35,14 @@ export interface CarloAgentConfig {
 export interface CarloSpeechConfig {
   command: string;
   args: string[];
+  /**
+   * Start listening as soon as a new comment bubble opens: never, only for bubbles
+   * opened with the comment shortcut (Ctrl+Alt+C), or for every new comment.
+   */
+  autoStart: CarloSpeechAutoStart;
 }
+
+export type CarloSpeechAutoStart = 'off' | 'shortcut' | 'always';
 
 export interface CarloUserConfig {
   theme: CarloThemeId;
@@ -115,7 +122,9 @@ function speechValue(value: unknown): CarloSpeechConfig | null {
   const speech = value as Partial<Record<keyof CarloSpeechConfig, unknown>>;
   if (typeof speech.command !== 'string' || speech.command.trim().length === 0) return null;
   const args = Array.isArray(speech.args) ? speech.args.filter((arg): arg is string => typeof arg === 'string') : [];
-  return { command: speech.command.trim(), args };
+  const autoStart =
+    speech.autoStart === 'shortcut' || speech.autoStart === 'always' ? speech.autoStart : 'off';
+  return { command: speech.command.trim(), args, autoStart };
 }
 
 function themeIdValue(value: unknown, fallback: CarloThemeId): CarloThemeId {

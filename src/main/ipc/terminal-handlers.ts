@@ -65,7 +65,7 @@ function resolveCwd(cwd: string | undefined): string {
 
 function defaultShell(): string {
   if (process.platform === 'win32') return process.env.COMSPEC ?? 'powershell.exe';
-  return process.env.SHELL || '/bin/bash';
+  return process.env.SHELL || (process.platform === 'darwin' ? '/bin/zsh' : '/bin/bash');
 }
 
 function shellEnv(): Record<string, string> {
@@ -96,7 +96,9 @@ interface ShellCommand {
 }
 
 function localShell(cwd: string | undefined): ShellCommand {
-  return { file: defaultShell(), args: [], cwd: resolveCwd(cwd), env: shellEnv() };
+  // macOS terminals start login shells: Homebrew's PATH lives in ~/.zprofile.
+  const args = process.platform === 'darwin' ? ['-l'] : [];
+  return { file: defaultShell(), args, cwd: resolveCwd(cwd), env: shellEnv() };
 }
 
 function containerShell(target: ContainerTarget, cwd: string | undefined): ShellCommand {

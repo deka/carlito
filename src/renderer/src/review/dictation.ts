@@ -1,10 +1,14 @@
-/** Records the microphone and hands back a 16 kHz mono 16-bit WAV, the format speech models expect. */
+/** Records the microphone as 16 kHz mono 16-bit WAV, the format speech models expect. */
 
 const sampleRate = 16_000;
 
 export interface Recording {
+  /** Everything said so far, as WAV bytes; the recording goes on. */
+  snapshot: () => Uint8Array;
+  /** Seconds recorded so far. */
+  seconds: () => number;
   /** Stops and returns the WAV bytes; releases the microphone. */
-  stop: () => Promise<Uint8Array>;
+  stop: () => Uint8Array;
   /** Stops and drops what was said; releases the microphone. */
   cancel: () => void;
 }
@@ -13,57 +17,71 @@ export async function startRecording(): Promise<Recording> {
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
   });
-  const release = () => stream.getTracks().forEach((track) => track.stop());
-  let recorder: MediaRecorder;
+  const chunks: Float32Array[] = [];
+  let length = 0;
+  let context: AudioContext | null = null;
+  let released = false;
+  const release = () => {
+    if (released) return;
+    released = true;
+    stream.getTracks().forEach((track) => track.stop());
+    void context?.close().catch(() => undefined);
+  };
   try {
-    recorder = new MediaRecorder(stream);
+    // Raw samples rather than a MediaRecorder file, so what was said so far can be read at any time.
+    context = new AudioContext({ sampleRate });
+    const source = context.createMediaStreamSource(stream);
+    const processor = context.createScriptProcessor(2048, 1, 1);
+    processor.onaudioprocess = (event) => {
+      const samples = new Float32Array(event.inputBuffer.getChannelData(0));
+      chunks.push(samples);
+      length += samples.length;
+    };
+    // A processor only runs when it leads to the speakers; the gain keeps it silent.
+    const mute = context.createGain();
+    mute.gain.value = 0;
+    source.connect(processor);
+    processor.connect(mute);
+    mute.connect(context.destination);
+    if (context.state === 'suspended') await context.resume();
   } catch (error) {
     release();
     throw error;
   }
-  const chunks: Blob[] = [];
-  recorder.ondataavailable = (event) => {
-    if (event.data.size > 0) chunks.push(event.data);
+  const rate = context.sampleRate;
+  const wav = () => {
+    if (length === 0) throw new Error('Nothing was recorded');
+    const samples = new Float32Array(length);
+    let offset = 0;
+    for (const chunk of chunks) {
+      samples.set(chunk, offset);
+      offset += chunk.length;
+    }
+    return encodeWav(rate === sampleRate ? samples : resample(samples, rate));
   };
-  recorder.start();
 
   return {
-    stop: () =>
-      new Promise<Uint8Array>((resolve, reject) => {
-        recorder.onstop = () => {
-          release();
-          void new Blob(chunks, { type: recorder.mimeType })
-            .arrayBuffer()
-            .then(toWav)
-            .then(resolve, reject);
-        };
-        recorder.stop();
-      }),
-    cancel: () => {
-      recorder.onstop = null;
-      if (recorder.state !== 'inactive') recorder.stop();
+    snapshot: wav,
+    seconds: () => length / rate,
+    stop: () => {
       release();
+      return wav();
     },
+    cancel: release,
   };
 }
 
-async function toWav(encoded: ArrayBuffer): Promise<Uint8Array> {
-  if (encoded.byteLength === 0) throw new Error('Nothing was recorded');
-  const context = new AudioContext();
-  let decoded: AudioBuffer;
-  try {
-    decoded = await context.decodeAudioData(encoded);
-  } finally {
-    void context.close();
+/** Linear resampling, in case the audio device would not run at 16 kHz. */
+function resample(samples: Float32Array, from: number): Float32Array {
+  const ratio = from / sampleRate;
+  const out = new Float32Array(Math.max(1, Math.floor(samples.length / ratio)));
+  for (let i = 0; i < out.length; i++) {
+    const position = i * ratio;
+    const index = Math.floor(position);
+    const next = samples[Math.min(index + 1, samples.length - 1)];
+    out[i] = samples[index] + (next - samples[index]) * (position - index);
   }
-  // Rendering offline at 16 kHz on one channel resamples and mixes down.
-  const offline = new OfflineAudioContext(1, Math.max(1, Math.ceil(decoded.duration * sampleRate)), sampleRate);
-  const source = offline.createBufferSource();
-  source.buffer = decoded;
-  source.connect(offline.destination);
-  source.start();
-  const samples = (await offline.startRendering()).getChannelData(0);
-  return encodeWav(samples);
+  return out;
 }
 
 function encodeWav(samples: Float32Array): Uint8Array {

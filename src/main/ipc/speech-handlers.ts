@@ -4,6 +4,9 @@ import type { SpeechTranscribeRequest, SpeechTranscribeResult } from '@shared/sp
 import { loadUserConfig } from '../config/user-config';
 import { transcribe } from '../speech/transcribe';
 
+/** The transcription running for each window, by `webContents.id`. */
+const running = new Map<number, AbortController>();
+
 export function registerSpeechHandlers(): void {
   ipcMain.handle(
     IPC.speechTranscribe,
@@ -14,7 +17,13 @@ export function registerSpeechHandlers(): void {
       if (!(request?.wav instanceof Uint8Array) || request.wav.byteLength === 0)
         return { ok: false, error: 'No audio' };
       const { sender } = event;
+      // Read once: the window may be gone by the time this ends.
+      const windowId = sender.id;
+      // A window only needs its latest transcription: a newer one (the final text, or a
+      // fresher preview) stops the one in progress instead of queuing behind it.
+      running.get(windowId)?.abort();
       const abort = new AbortController();
+      running.set(windowId, abort);
       const onDestroyed = () => abort.abort();
       sender.once('destroyed', onDestroyed);
       try {
@@ -23,6 +32,7 @@ export function registerSpeechHandlers(): void {
         return { ok: false, error: error instanceof Error ? error.message : String(error) };
       } finally {
         sender.off('destroyed', onDestroyed);
+        if (running.get(windowId) === abort) running.delete(windowId);
       }
     },
   );

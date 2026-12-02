@@ -10,6 +10,7 @@ import { jsonSchemaAssociations } from '../lsp/jsonSchemas';
 import { PathMapping } from '../lsp/pathMapping';
 import { resolveContainerServer, resolveServer, type ResolvedServer } from '../lsp/resolveServer';
 import { workspaceTsserverPath } from '../lsp/workspaceTypeScript';
+import { userPathReady } from '../user-path';
 
 const managers = new Map<number, LspServerManager>();
 
@@ -104,6 +105,7 @@ async function serverFor(
   sender: WebContents,
   opts: LspStartOptions,
 ): Promise<{ server: ResolvedServer; mapping?: PathMapping; location?: string }> {
+  await userPathReady();
   const target = containerTargetFor(sender);
   if (target) {
     const server = await resolveContainerServer(opts.languageId, {

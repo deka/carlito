@@ -21,7 +21,12 @@ async function capture(rect: CapturePageRect): Promise<string | null> {
   }
 }
 
-async function openBubbleFor(target: ReviewTarget, rect: CapturePageRect, selectedText = ''): Promise<void> {
+async function openBubbleFor(
+  openedBy: 'shortcut' | 'selection',
+  target: ReviewTarget,
+  rect: CapturePageRect,
+  selectedText = '',
+): Promise<void> {
   const imageDataUrl = await capture(rect);
   useReviewStore.getState().openBubble({
     target,
@@ -29,6 +34,7 @@ async function openBubbleFor(target: ReviewTarget, rect: CapturePageRect, select
     imageDataUrl,
     includeImage: Boolean(imageDataUrl) && target.visual,
     selectedText,
+    openedBy,
   });
 }
 
@@ -55,7 +61,7 @@ async function currentSelection(element: Element | null): Promise<Selected | und
 async function openBubbleForSelection(element: Element | null): Promise<boolean> {
   const selected = await currentSelection(element);
   if (!selected) return false;
-  await openBubbleFor(selected.target, selected.rect, selected.selectedText);
+  await openBubbleFor('shortcut', selected.target, selected.rect, selected.selectedText);
   return true;
 }
 
@@ -96,7 +102,8 @@ export async function finishCapture(area: CapturePageRect): Promise<void> {
     const groupId = sourceEditorGroupAt(element);
     target = groupId ? editorAreaTarget(groupId, area) : undefined;
   }
-  await openBubbleFor(target ?? { origin: 'screen', visual: true }, area);
+  // The crosshair only comes from the comment shortcut.
+  await openBubbleFor('shortcut', target ?? { origin: 'screen', visual: true }, area);
 }
 
 /**
@@ -117,7 +124,7 @@ export function installReviewSelectionListeners(): () => void {
           if (!selected) return;
           const state = useReviewStore.getState();
           if (state.mode === 'off' || state.capturing || hasReviewDraft()) return;
-          await openBubbleFor(selected.target, selected.rect, selected.selectedText);
+          await openBubbleFor('selection', selected.target, selected.rect, selected.selectedText);
         })
         .catch(console.error);
     }, 0);
