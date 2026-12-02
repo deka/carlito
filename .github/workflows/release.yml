@@ -177,17 +177,28 @@ jobs:
           helper="$unpacked/node-pty/prebuilds/darwin-${{ matrix.arch }}/spawn-helper"
           codesign -dv --entitlements - "$helper" 2>&1 || true
 
-          ELECTRON_RUN_AS_NODE=1 "$exe" -e '
-            const pty = require(process.argv[1]);
-            const term = pty.spawn("/bin/echo", ["pty-ok"], {});
-            let out = "";
-            term.onData((data) => (out += data));
-            term.onExit(() => {
-              if (!out.includes("pty-ok")) { console.error("unexpected pty output:", out); process.exit(1); }
-              console.log("node-pty ok");
-            });
-            setTimeout(() => { console.error("node-pty timed out"); process.exit(1); }, 10000);
-          ' "$unpacked/node-pty"
+          # Same pty check run several ways, to tell a packaging problem from a
+          # runner one: node-pty reports any pty setup failure as "posix_spawnp failed".
+          cat > "$RUNNER_TEMP/pty-test.cjs" <<'JS'
+          const pty = require(process.argv[2]);
+          const env = process.argv[3] === 'empty' ? {} : process.env;
+          const term = pty.spawn('/bin/echo', ['pty-ok'], { env, cwd: process.env.HOME });
+          let out = '';
+          term.onData((data) => (out += data));
+          term.onExit(() => {
+            if (!out.includes('pty-ok')) { console.error('unexpected pty output:', out); process.exit(1); }
+            console.log('node-pty ok');
+            process.exit(0);
+          });
+          setTimeout(() => { console.error('node-pty timed out'); process.exit(1); }, 10000);
+          JS
+          echo "::group::pty diagnostics"
+          script -q /dev/null /bin/echo script-pty-ok || echo "script(1) cannot open a pty"
+          chmod +x node_modules/node-pty/prebuilds/darwin-*/spawn-helper
+          node "$RUNNER_TEMP/pty-test.cjs" "$PWD/node_modules/node-pty" env || echo "FAILED: system node, unpackaged node-pty"
+          ELECTRON_RUN_AS_NODE=1 "$exe" "$RUNNER_TEMP/pty-test.cjs" "$unpacked/node-pty" empty || echo "FAILED: packaged, empty env"
+          echo "::endgroup::"
+          ELECTRON_RUN_AS_NODE=1 "$exe" "$RUNNER_TEMP/pty-test.cjs" "$unpacked/node-pty" env
 
           ELECTRON_RUN_AS_NODE=1 "$exe" "$unpacked/typescript-language-server/lib/cli.mjs" --version
 
