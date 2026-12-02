@@ -164,7 +164,7 @@ jobs:
       # and bundled language server run on this architecture.
       - name: Smoke test
         run: |
-          app=$(ls -d dist/mac*/carlito.app)
+          app="$PWD/$(ls -d dist/mac*/carlito.app)"
           exe="$app/Contents/MacOS/carlito"
           unpacked="$app/Contents/Resources/app.asar.unpacked/node_modules"
           codesign --verify --deep --strict --verbose=2 "$app"
