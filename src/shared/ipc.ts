@@ -24,6 +24,7 @@ export const IPC = {
   fileRename: 'file:rename',
   fileMove: 'file:move',
   fileRevealInFolder: 'file:revealInFolder',
+  fileOpenDefault: 'file:openDefault',
   gitBaseline: 'git:baseline',
   gitStatus: 'git:status',
   gitBranch: 'git:branch',

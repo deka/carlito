@@ -860,6 +860,38 @@
   background: var(--bg);
 }
 
+.media-preview {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 24px;
+  box-sizing: border-box;
+  background: var(--bg);
+}
+
+.media-preview-video {
+  max-width: 100%;
+  max-height: 100%;
+  margin: auto;
+  background: #000;
+}
+
+.media-preview-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin: auto;
+  color: var(--muted);
+}
+
+.media-preview-audio {
+  width: min(600px, 100%);
+  margin: auto;
+}
+
 .image-preview-error {
   margin: auto;
   color: var(--muted);

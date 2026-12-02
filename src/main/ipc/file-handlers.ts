@@ -270,6 +270,12 @@ export function registerFileHandlers(): void {
     return { ok: true };
   });
 
+  ipcMain.handle(IPC.fileOpenDefault, async (event, { path }: { path: string }) => {
+    // shell.openPath resolves to an error message, empty on success.
+    const error = await shell.openPath(await authorizeWindowPath(windowFromEvent(event), path));
+    return error ? { ok: false as const, error } : { ok: true as const };
+  });
+
   ipcMain.handle(IPC.workspaceOpenFolderDialog, async (event) => {
     const win = windowFromEvent(event);
     const result = await dialog.showOpenDialog(win, { properties: ['openDirectory'] });

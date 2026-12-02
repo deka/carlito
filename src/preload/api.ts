@@ -126,6 +126,8 @@ export const api = Object.freeze({
       ipcRenderer.invoke(IPC.fileMove, request) as Promise<FileOperationResult>,
     revealInFolder: (path: string) =>
       ipcRenderer.invoke(IPC.fileRevealInFolder, { path }) as Promise<{ ok: true }>,
+    openDefault: (path: string) =>
+      ipcRenderer.invoke(IPC.fileOpenDefault, { path }) as Promise<{ ok: true } | { ok: false; error: string }>,
   },
   git: {
     baseline: (path: string) =>

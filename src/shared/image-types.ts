@@ -1,3 +1,5 @@
+import { isMediaPath } from './media-types';
+
 /** Image formats Carlo can display (and embed in markdown) instead of opening as text. */
 export const imageMimeTypes: Readonly<Record<string, string>> = {
   '.apng': 'image/apng',
@@ -37,5 +39,5 @@ export function isPdfPath(path: string): boolean {
 
 /** Files shown in a read-only preview tab: never decoded as text nor given a Monaco model. */
 export function isBinaryPreviewPath(path: string): boolean {
-  return isBinaryImagePath(path) || isPdfPath(path);
+  return isBinaryImagePath(path) || isPdfPath(path) || isMediaPath(path);
 }
