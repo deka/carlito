@@ -108,6 +108,8 @@ jobs:
     name: Build macOS package (${{ matrix.arch }})
     needs: version
     strategy:
+      # A failure on one architecture must not hide the result of the other.
+      fail-fast: false
       matrix:
         include:
           - arch: arm64
