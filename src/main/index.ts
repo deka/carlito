@@ -16,6 +16,7 @@ import { registerWindowHandlers } from './ipc/window-handlers';
 import { registerUpdateHandlers } from './update/update-service';
 import { registerLocalResourceProtocol, registerLocalResourceScheme } from './local-resource-protocol';
 import { installAppMenu } from './menu';
+import { startUserPathResolution } from './user-path';
 import { initialWorkspacePath } from './workspace';
 import { createWindow } from './window';
 
@@ -57,6 +58,8 @@ if (!gotSingleInstanceLock) {
     registerLocalResourceProtocol();
     installMediaPermissionHandler();
     createWindow({ initialWorkspacePath: initialWorkspacePath() });
+    // After the first window: it asks a shell, which must not delay the window.
+    startUserPathResolution();
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) {

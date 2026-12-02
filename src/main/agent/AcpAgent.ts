@@ -21,6 +21,7 @@ import type {
 } from '@shared/agent-types';
 import { randomUUID } from 'node:crypto';
 import { registerCommentTools } from './commentToolsServer';
+import { userPathReady } from '../user-path';
 
 export interface AcpAgentEvents {
   onStatus: (status: AgentStatus) => void;
@@ -145,6 +146,7 @@ export class AcpAgent {
     this.stderrTail = '';
     this.setStatus({ state: 'starting', agentName: this.config.command });
     const acp = await import('@agentclientprotocol/sdk');
+    await userPathReady();
     const child = spawn(this.config.command, this.config.args, {
       cwd: this.cwd,
       env: { ...process.env, ...this.config.env },

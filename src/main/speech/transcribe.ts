@@ -3,6 +3,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { CarloSpeechConfig } from '@shared/app-config';
+import { userPathReady } from '../user-path';
 
 const timeoutMs = 120_000;
 
@@ -50,6 +51,7 @@ export async function transcribe(
   wav: Uint8Array,
   signal?: AbortSignal,
 ): Promise<string> {
+  await userPathReady();
   const dir = await mkdtemp(join(tmpdir(), 'carlito-speech-'));
   try {
     const file = join(dir, 'comment.wav');
