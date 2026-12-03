@@ -57,7 +57,7 @@ import '@codingame/monaco-vscode-typescript-basics-default-extension';
 import '@codingame/monaco-vscode-vb-default-extension';
 import '@codingame/monaco-vscode-xml-default-extension';
 import '@codingame/monaco-vscode-yaml-default-extension';
-import './hcl-extension';
+import './bundled-grammars';
 import './nord-theme';
 import { registerJsonLinesFormatter } from './jsonLinesFormatter';
 import { configureWorkers } from './workers';
