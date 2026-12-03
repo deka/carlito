@@ -16,6 +16,7 @@ import type { Ctx } from '@milkdown/ctx';
 import {
   commonmark,
   createCodeBlockCommand,
+  htmlSchema,
   imageSchema,
   insertHrCommand,
   toggleEmphasisCommand,
@@ -244,6 +245,13 @@ function toggleTask(state: EditorState, dispatch?: EditorView['dispatch']): bool
   return false;
 }
 
+/** The `<img>` element when `html` is a single image tag, parsed inert (nothing loads). */
+function htmlImageTag(html: string): HTMLImageElement | undefined {
+  if (!/^\s*<img\b[^<>]*>\s*$/i.test(html)) return undefined;
+  const image = new DOMParser().parseFromString(html, 'text/html').body.firstElementChild;
+  return image instanceof HTMLImageElement ? image : undefined;
+}
+
 export function MarkdownRichEditor({ groupId, tab, onShowSource }: Props) {
   const model = getModel(tab.uri);
   if (!model) return <MarkdownPreview groupId={groupId} onShowSource={onShowSource} />;
@@ -382,13 +390,11 @@ function RichEditorSurface({
         }),
     );
 
-    const imageView = $view(imageSchema.node, () => (initialNode) => {
-      const dom = document.createElement('img');
-      let currentSrc = '';
-      const render = (node: ProseNode): void => {
-        const src = String(node.attrs.src ?? '');
-        dom.alt = String(node.attrs.alt ?? '');
-        dom.title = String(node.attrs.title ?? '');
+    // Shows `src` in `dom`: external URLs directly, local files as data URLs. Returns the
+    // setter to call again on updates (it ignores late reads for a replaced source).
+    const imageLoader = (dom: HTMLImageElement): ((src: string) => void) => {
+      let currentSrc: string | undefined;
+      return (src) => {
         if (src === currentSrc) return;
         currentSrc = src;
         dom.removeAttribute('src');
@@ -406,6 +412,16 @@ function RichEditorSurface({
           })
           .catch((reason: unknown) => console.error(`Could not load markdown image: ${path}`, reason));
       };
+    };
+
+    const imageView = $view(imageSchema.node, () => (initialNode) => {
+      const dom = document.createElement('img');
+      const load = imageLoader(dom);
+      const render = (node: ProseNode): void => {
+        dom.alt = String(node.attrs.alt ?? '');
+        dom.title = String(node.attrs.title ?? '');
+        load(String(node.attrs.src ?? ''));
+      };
       render(initialNode);
       return {
         dom,
@@ -415,6 +431,25 @@ function RichEditorSurface({
           return true;
         },
       };
+    });
+
+    // Raw HTML stays shown as source, except a lone `<img>` tag (README banners), shown as the image.
+    const htmlView = $view(htmlSchema.node, () => (initialNode) => {
+      const value = String(initialNode.attrs.value ?? '');
+      const tag = htmlImageTag(value);
+      if (!tag) {
+        const dom = document.createElement('span');
+        dom.dataset.type = 'html';
+        dom.textContent = value;
+        return { dom, update: (node) => node.type === initialNode.type && node.attrs.value === value };
+      }
+      const dom = document.createElement('img');
+      for (const name of ['alt', 'title', 'width', 'height']) {
+        const attribute = tag.getAttribute(name);
+        if (attribute !== null) dom.setAttribute(name, attribute);
+      }
+      imageLoader(dom)(tag.getAttribute('src') ?? '');
+      return { dom, update: (node) => node.type === initialNode.type && node.attrs.value === value };
     });
 
     const { body: initialBody } = splitFrontmatter(model.getValue());
@@ -432,6 +467,7 @@ function RichEditorSurface({
       .use(clipboard)
       .use(syncPlugin)
       .use(imageView)
+      .use(htmlView)
       .create()
       .then((created) => {
         if (disposed) {
