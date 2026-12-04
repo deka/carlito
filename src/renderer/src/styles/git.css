@@ -392,3 +392,12 @@
 .binary-diff-images > .image-preview + .image-preview {
   border-left: 1px solid var(--border);
 }
+
+.binary-file-view {
+  display: flex;
+  height: 100%;
+}
+
+.binary-file-view > .binary-diff-notice {
+  flex: 1;
+}

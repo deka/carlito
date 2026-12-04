@@ -1,12 +1,9 @@
 import { getService, IQuickInputService } from '@codingame/monaco-vscode-api/services';
 import type { IQuickPickItem } from '@codingame/monaco-vscode-api/vscode/vs/platform/quickinput/common/quickInput';
 import type { FileTreeNode } from '@shared/file-types';
-import { isBinaryPreviewPath } from '@shared/image-types';
 import { languageIdFromPath } from '@shared/language-registry';
-import { getOrCreateModel } from '../editor/models';
-import { ensureLanguageClient } from '../lsp/LanguageClientService';
+import { openFileByPath } from '../editor/openFileByPath';
 import { type RecentFile, useEditorStore } from '../store/useEditorStore';
-import { titleFromPath } from '../commands/builtin/pathUtils';
 
 interface QuickOpenItem extends IQuickPickItem {
   path: string;
@@ -42,16 +39,7 @@ function flatten(nodes: FileTreeNode[], rootPath: string): QuickOpenItem[] {
 }
 
 async function openFile(item: QuickOpenItem): Promise<void> {
-  if (isBinaryPreviewPath(item.path)) {
-    useEditorStore.getState().openFile({ uri: item.uri, path: item.path, languageId: 'plaintext', title: titleFromPath(item.path) });
-    return;
-  }
-  const workspace = useEditorStore.getState().workspace;
-  const languageId = languageIdFromPath(item.path);
-  const file = await window.api.file.read(item.path);
-  getOrCreateModel(item.uri, file.content, languageId);
-  useEditorStore.getState().openFile({ uri: item.uri, path: item.path, languageId, title: titleFromPath(item.path) });
-  if (workspace) await ensureLanguageClient(languageId, workspace.rootUri, item.uri).catch(console.error);
+  await openFileByPath(item.path, item.uri);
 }
 
 export async function showNativeQuickOpen(): Promise<void> {

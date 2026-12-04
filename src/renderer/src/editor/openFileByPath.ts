@@ -5,6 +5,7 @@ import { useInlinePreviewStore } from '../preview/inlinePreviewStore';
 import { useEditorStore } from '../store/useEditorStore';
 import { fileUriFromPath } from '../utils/uriUtils';
 import { loadAfterVscodeServices } from '../vscode/servicesReady';
+import { setBinaryFile } from './binaryFiles';
 
 interface OpenFileOptions {
   /** Show the tab's inline preview (Markdown, SVG, HTML) instead of its source. */
@@ -26,6 +27,11 @@ export async function openFileByPath(
   const { getModel, getOrCreateModel } = await loadAfterVscodeServices(() => import('./models'));
   if (!getModel(uri)) {
     const file = await window.api.file.read(path);
+    setBinaryFile(path, file.binary);
+    if (file.binary) {
+      useEditorStore.getState().openFile({ uri, path, languageId: 'plaintext', title: titleFromPath(path) });
+      return;
+    }
     getOrCreateModel(uri, file.content, languageId);
   }
   useEditorStore.getState().openFile({ uri, path, languageId, title: titleFromPath(path) });

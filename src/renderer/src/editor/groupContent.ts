@@ -1,6 +1,7 @@
 import { isBinaryImagePath, isPdfPath } from '@shared/image-types';
 import { isMediaPath } from '@shared/media-types';
 import { isGitDiffUri } from '../git/diffTabs';
+import { isBinaryFile } from './binaryFiles';
 import { isMarkdownPreviewUri } from '../markdown/previewTabs';
 import { inlinePreviewKind } from '../preview/inlinePreviews';
 import { isInlinePreviewActive } from '../preview/inlinePreviewStore';
@@ -21,7 +22,8 @@ export type GroupContentKind =
   | 'diff'
   | 'image'
   | 'pdf'
-  | 'media';
+  | 'media'
+  | 'binary';
 
 export function groupContentKind(tab: EditorTab | undefined, inlinePreviewed: boolean): GroupContentKind {
   if (!tab) return 'empty';
@@ -31,6 +33,7 @@ export function groupContentKind(tab: EditorTab | undefined, inlinePreviewed: bo
   if (tab.uri.startsWith('file:') && isBinaryImagePath(tab.path)) return 'image';
   if (tab.uri.startsWith('file:') && isPdfPath(tab.path)) return 'pdf';
   if (tab.uri.startsWith('file:') && isMediaPath(tab.path)) return 'media';
+  if (tab.uri.startsWith('file:') && isBinaryFile(tab.path)) return 'binary';
   return inlinePreviewed ? 'inline-preview' : 'source';
 }
 

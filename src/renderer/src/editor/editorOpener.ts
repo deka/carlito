@@ -7,6 +7,7 @@ import { titleFromPath } from '../commands/builtin/pathUtils';
 import { getOrCreateModel, getModel } from './models';
 import { recordNavigationLocation } from './navigationHistory';
 import { pathFromUri } from '../utils/uriUtils';
+import { setBinaryFile } from './binaryFiles';
 
 let disposable: monaco.IDisposable | undefined;
 
@@ -33,6 +34,11 @@ export function registerEditorOpener(): void {
       let model = getModel(uri);
       if (!model) {
         const file = await window.api.file.read(path);
+        setBinaryFile(path, file.binary);
+        if (file.binary) {
+          useEditorStore.getState().openFile({ uri, path, languageId: 'plaintext', title: titleFromPath(path) });
+          return true;
+        }
         model = getOrCreateModel(uri, file.content, languageId);
       }
 

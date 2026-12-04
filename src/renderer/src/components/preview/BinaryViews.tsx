@@ -45,6 +45,23 @@ export function BinaryChangeNotice({ path }: { path: string }) {
   );
 }
 
+/** Tab of a file that is not text and that Carlito cannot preview (Office documents, archives…). */
+export function BinaryFileView({ groupId }: Props) {
+  const path = useEditorStore((state) => {
+    const activeTabId = state.groups.find((group) => group.id === groupId)?.activeTabId;
+    return state.tabs.find((candidate) => candidate.id === activeTabId)?.path;
+  });
+  if (!path) return <div className="editor-stack" />;
+  return (
+    <div className="editor-stack binary-file-view">
+      <div className="binary-diff-notice">
+        <span>{titleFromPath(path)} is not a text file and Carlito has no preview for it.</span>
+        <OpenWithDefaultAppButton path={path} />
+      </div>
+    </div>
+  );
+}
+
 const loadImageDiff = (path: string) => window.api.git.imageDiff(path);
 
 function ImageDiff({ path }: { path: string }) {

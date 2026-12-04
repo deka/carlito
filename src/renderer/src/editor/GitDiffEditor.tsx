@@ -69,19 +69,23 @@ export function GitDiffEditor({ groupId }: Props) {
       const baseline = await window.api.git.baseline(path);
       const originalContent = baseline.isGitRepo ? (baseline.content ?? '') : '';
       const fileUri = fileUriFromPath(path);
+      let modifiedBinary = false;
       let modifiedContent = getModel(fileUri)?.getValue();
       if (modifiedContent === undefined) {
         modifiedContent = tab.uri.startsWith('git-diff:') ? undefined : getModel(tab.uri)?.getValue();
       }
       if (modifiedContent === undefined) {
-        modifiedContent = await window.api.file.read(path).then((result) => result.content).catch(() => '');
+        const file = await window.api.file.read(path).catch(() => ({ content: '', binary: false }));
+        modifiedContent = file.content;
+        modifiedBinary = file.binary === true;
       }
       if (cancelled) return;
       const previous = diffEditor.getModel();
       diffEditor.setModel(null);
       previous?.original.dispose();
       previous?.modified.dispose();
-      const isBinary = looksBinary(originalContent) || looksBinary(modifiedContent ?? '');
+      // The file on disk arrives flagged; git's HEAD version is still raw text to sniff.
+      const isBinary = modifiedBinary || looksBinary(originalContent) || looksBinary(modifiedContent ?? '');
       setBinaryPath(isBinary ? path : null);
       if (isBinary) return;
       const original = monaco.editor.createModel(

@@ -17,6 +17,7 @@ const GitDiffEditor = lazy(() =>
   loadAfterVscodeServices(() => import('../editor/GitDiffEditor')).then((module) => ({ default: module.GitDiffEditor })),
 );
 const BinaryDiffView = lazy(() => import('./preview/BinaryViews').then((module) => ({ default: module.BinaryDiffView })));
+const BinaryFileView = lazy(() => import('./preview/BinaryViews').then((module) => ({ default: module.BinaryFileView })));
 const TerminalView = lazy(() => import('./TerminalView').then((module) => ({ default: module.TerminalView })));
 const MarkdownPreview = lazy(() => import('./MarkdownPreview').then((module) => ({ default: module.MarkdownPreview })));
 const ImagePreview = lazy(() => import('./preview/ImagePreview').then((module) => ({ default: module.ImagePreview })));
@@ -72,6 +73,8 @@ export function EditorGroupView({ groupId, warmEditor }: Props) {
         return <PdfPreview groupId={groupId} />;
       case 'media':
         return <MediaPreview groupId={groupId} />;
+      case 'binary':
+        return <BinaryFileView groupId={groupId} />;
       case 'empty':
       case 'source':
       case 'inline-preview':
