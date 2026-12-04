@@ -363,3 +363,32 @@
 .git-panel-pull-message button:hover {
   color: var(--fg);
 }
+
+.binary-diff-notice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 0;
+  color: var(--muted);
+}
+
+.binary-diff-notice .preview-action {
+  margin-left: 0;
+}
+
+.binary-diff-error {
+  color: var(--git-deleted);
+}
+
+.binary-diff-images {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+}
+
+.binary-diff-images > .image-preview + .image-preview {
+  border-left: 1px solid var(--border);
+}

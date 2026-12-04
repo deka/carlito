@@ -118,6 +118,17 @@ export async function gitExec(args: string[], cwd: string): Promise<string> {
  * filter drivers, and no optional index writes.
  */
 export async function gitExecRaw(args: string[], cwd: string): Promise<string> {
+  return runReadOnly(args, cwd, 'utf8');
+}
+
+/** Like gitExecRaw, but keeps stdout as bytes (e.g. `git show` of a binary file). */
+export async function gitExecBytes(args: string[], cwd: string): Promise<Buffer> {
+  return runReadOnly(args, cwd, 'buffer');
+}
+
+async function runReadOnly(args: string[], cwd: string, encoding: 'utf8'): Promise<string>;
+async function runReadOnly(args: string[], cwd: string, encoding: 'buffer'): Promise<Buffer>;
+async function runReadOnly(args: string[], cwd: string, encoding: 'utf8' | 'buffer'): Promise<string | Buffer> {
   const filters = FILTER_FREE_COMMANDS.has(args[0] ?? '')
     ? []
     : await repositoryFilterOverrides(cwd);
@@ -128,6 +139,7 @@ export async function gitExecRaw(args: string[], cwd: string): Promise<string> {
     args[0] === 'status' ? ['status', '--ignore-submodules=dirty', ...args.slice(1)] : args;
   const { stdout } = await execFileAsync('git', safeArgs, {
     cwd,
+    encoding,
     maxBuffer: MAX_BUFFER,
     // No optional index writes (and so no hooks they would trigger), and no
     // on-demand fetch of missing objects in a partial clone, which would run

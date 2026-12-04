@@ -1,5 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react';
+import { isBinaryPreviewPath } from '@shared/image-types';
 import { groupContentKind, isSearchablePreview } from '../editor/groupContent';
+import { pathFromGitDiffUri } from '../git/diffTabs';
 import { useIsInlinePreviewed } from '../preview/inlinePreviewStore';
 import { usePreviewFindStore } from '../preview/previewFindStore';
 import { isActiveGroup, useActiveTabInGroup, useEditorStore } from '../store/useEditorStore';
@@ -14,6 +16,7 @@ const MonacoEditor = lazy(() =>
 const GitDiffEditor = lazy(() =>
   loadAfterVscodeServices(() => import('../editor/GitDiffEditor')).then((module) => ({ default: module.GitDiffEditor })),
 );
+const BinaryDiffView = lazy(() => import('./preview/BinaryViews').then((module) => ({ default: module.BinaryDiffView })));
 const TerminalView = lazy(() => import('./TerminalView').then((module) => ({ default: module.TerminalView })));
 const MarkdownPreview = lazy(() => import('./MarkdownPreview').then((module) => ({ default: module.MarkdownPreview })));
 const ImagePreview = lazy(() => import('./preview/ImagePreview').then((module) => ({ default: module.ImagePreview })));
@@ -53,7 +56,12 @@ export function EditorGroupView({ groupId, warmEditor }: Props) {
   function content() {
     switch (kind) {
       case 'diff':
-        return <GitDiffEditor groupId={groupId} />;
+        // Images, PDFs and media are never decoded as text: no Monaco diff for them.
+        return tab && isBinaryPreviewPath(pathFromGitDiffUri(tab.uri)) ? (
+          <BinaryDiffView groupId={groupId} />
+        ) : (
+          <GitDiffEditor groupId={groupId} />
+        );
       case 'terminal':
         return <TerminalView groupId={groupId} />;
       case 'markdown-preview':

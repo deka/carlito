@@ -1,0 +1,95 @@
+import { useState } from 'react';
+import { isBinaryImagePath } from '@shared/image-types';
+import { titleFromPath } from '../../commands/builtin/pathUtils';
+import { pathFromGitDiffUri } from '../../git/diffTabs';
+import { useEditorStore } from '../../store/useEditorStore';
+import { ImageViewer } from './ImageViewer';
+import { dataUrlByteSize, useImageData } from './useImageDataUrl';
+
+interface Props {
+  groupId: string;
+}
+
+/** Like git: text with a NUL byte near the start is binary content. */
+export function looksBinary(content: string): boolean {
+  return content.slice(0, 8000).includes('\0');
+}
+
+/** Hands the file to the OS, which picks the app; reports why when it cannot. */
+export function OpenWithDefaultAppButton({ path }: { path: string }) {
+  const [error, setError] = useState<string | null>(null);
+  const open = (): void => {
+    setError(null);
+    window.api.file
+      .openDefault(path)
+      .then((result) => setError(result.ok ? null : result.error))
+      .catch(() => setError('The file no longer exists.'));
+  };
+  return (
+    <>
+      {error ? <span className="binary-diff-error">{error}</span> : null}
+      <button type="button" className="preview-action" onClick={open}>
+        Open with default app
+      </button>
+    </>
+  );
+}
+
+/** Shown instead of a text diff for files that are not human-readable text. */
+export function BinaryChangeNotice({ path }: { path: string }) {
+  return (
+    <div className="binary-diff-notice">
+      <span>Binary file: its changes cannot be shown as text.</span>
+      <OpenWithDefaultAppButton path={path} />
+    </div>
+  );
+}
+
+const loadImageDiff = (path: string) => window.api.git.imageDiff(path);
+
+function ImageDiff({ path }: { path: string }) {
+  const { value, error } = useImageData(path, loadImageDiff);
+  const loaded = value !== undefined;
+  const side = (dataUrl: string | undefined, title: string, missingMessage: string) => (
+    <ImageViewer
+      key={`${path}:${title}`}
+      src={dataUrl}
+      alt={`${titleFromPath(path)} (${title})`}
+      title={title}
+      byteSize={dataUrl ? dataUrlByteSize(dataUrl) : undefined}
+      error={error ?? (loaded && !dataUrl ? missingMessage : undefined)}
+      decodeErrorMessage="Cannot preview image: the file could not be decoded."
+      upscale={false}
+    />
+  );
+  return (
+    <div className="binary-diff-images">
+      {side(value?.original, 'HEAD', 'Not in HEAD: this image is new.')}
+      {side(value?.modified, 'Working tree', 'This image was deleted.')}
+    </div>
+  );
+}
+
+/**
+ * Changes view for files Monaco cannot diff as text: images side by side, any
+ * other binary file as a notice offering the OS default app.
+ */
+export function BinaryDiffView({ groupId }: Props) {
+  const path = useEditorStore((state) => {
+    const activeTabId = state.groups.find((group) => group.id === groupId)?.activeTabId;
+    const uri = state.tabs.find((candidate) => candidate.id === activeTabId)?.uri;
+    return uri ? pathFromGitDiffUri(uri) : undefined;
+  });
+  if (!path) return <div className="editor-stack" />;
+
+  const image = isBinaryImagePath(path);
+  return (
+    <div className="editor-stack git-diff-stack">
+      <div className="git-diff-title">
+        {`${titleFromPath(path)} changes`}
+        {image ? <OpenWithDefaultAppButton path={path} /> : null}
+      </div>
+      {image ? <ImageDiff path={path} /> : <BinaryChangeNotice path={path} />}
+    </div>
+  );
+}

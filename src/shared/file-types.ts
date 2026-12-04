@@ -118,6 +118,12 @@ export interface GitBaselineResult {
   error?: string;
 }
 
+/** Both sides of a changed image as data URLs; a side is absent when the image was added or deleted. */
+export interface GitImageDiffResult {
+  original?: string;
+  modified?: string;
+}
+
 export interface GitChangedFile {
   path: string;
   uri: string;

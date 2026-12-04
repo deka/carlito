@@ -6,13 +6,15 @@ import type {
   GitBaselineResult,
   GitBranchResult,
   GitCommitRequest,
+  GitImageDiffResult,
   GitPathsRequest,
   GitPullResult,
   GitStatusResult,
 } from '@shared/file-types';
-import { gitCommit, gitDiscard, gitExec, gitExecRaw, gitPull, gitPush, gitStage, gitUnstage } from './git-exec';
+import { gitCommit, gitDiscard, gitExec, gitExecBytes, gitExecRaw, gitPull, gitPush, gitStage, gitUnstage } from './git-exec';
 import { getGitBranch, getGitStatus } from './git-status';
-import { isPathInsideOrEqual } from './file-operations';
+import { isPathInsideOrEqual, pathExists } from './file-operations';
+import { imageBytesDataUrl, readImageDataUrl } from './image-data-url';
 import { authorizeWindowPath, windowFromEvent } from './workspace-state';
 
 const maxPathsPerRequest = 10_000;
@@ -87,6 +89,27 @@ async function resolveBaselineContent(path: string): Promise<GitBaselineResult> 
   }
 }
 
+/**
+ * Both sides of a changed image: the HEAD version and the file on disk. A side
+ * is absent when the image is new (not in HEAD) or deleted (not on disk).
+ */
+async function resolveImageDiff(path: string): Promise<GitImageDiffResult> {
+  // The image's folder may have been deleted with it: ask git from the closest folder left.
+  let cwd = dirname(path);
+  while (!(await pathExists(cwd)) && dirname(cwd) !== cwd) cwd = dirname(cwd);
+  const rootPath = await gitExec(['rev-parse', '--show-toplevel'], cwd);
+  const headObject = `HEAD:${relative(rootPath, path)}`;
+  const inHead = await gitExec(['cat-file', '-e', headObject], rootPath).then(
+    () => true,
+    () => false,
+  );
+  const [headBytes, modified] = await Promise.all([
+    inHead ? gitExecBytes(['show', headObject], rootPath) : undefined,
+    pathExists(path).then((exists) => (exists ? readImageDataUrl(path) : undefined)),
+  ]);
+  return { original: headBytes ? imageBytesDataUrl(path, headBytes) : undefined, modified };
+}
+
 export function registerGitHandlers(): void {
   ipcMain.handle(
     IPC.gitStatus,
@@ -153,5 +176,12 @@ export function registerGitHandlers(): void {
         return { isGitRepo: false, tracked: false };
       }
     },
+  );
+
+  ipcMain.handle(
+    IPC.gitImageDiff,
+    async (event, { path }: { path: string }): Promise<GitImageDiffResult> =>
+      // A deleted image still has a HEAD version to show.
+      resolveImageDiff(await authorizeWindowPath(windowFromEvent(event), path, { allowMissing: true })),
   );
 }

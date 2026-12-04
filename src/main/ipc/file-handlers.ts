@@ -3,7 +3,8 @@ import { cp, mkdir, open, readFile, rename, rm, stat, writeFile } from 'node:fs/
 import { basename, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { IPC } from '@shared/ipc';
-import { imageMimeTypeForPath, isBinaryPreviewPath, isPdfPath } from '@shared/image-types';
+import { isBinaryPreviewPath, isPdfPath } from '@shared/image-types';
+import { readImageDataUrl } from './image-data-url';
 import { languageIdFromPath } from '@shared/language-registry';
 import {
   assertSafeChildName,
@@ -43,26 +44,6 @@ import type {
 } from '@shared/file-types';
 
 export { registerWindowWorkspace } from './workspace-state';
-
-const maxImageFileSize = 10 * 1024 * 1024;
-
-async function readImageDataUrl(path: string): Promise<string> {
-  const mimeType = imageMimeTypeForPath(path);
-  if (!mimeType) throw new Error('Unsupported image type');
-
-  const file = await open(path, 'r');
-  try {
-    const fileStats = await file.stat();
-    if (!fileStats.isFile()) throw new Error('Image path is not a file');
-    if (fileStats.size > maxImageFileSize) throw new Error('Image exceeds the 10 MiB size limit');
-    const content = await file.readFile();
-    if (content.byteLength > maxImageFileSize)
-      throw new Error('Image exceeds the 10 MiB size limit');
-    return `data:${mimeType};base64,${content.toString('base64')}`;
-  } finally {
-    await file.close();
-  }
-}
 
 const maxPdfFileSize = 200 * 1024 * 1024;
 
