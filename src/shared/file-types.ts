@@ -5,6 +5,8 @@ export interface OpenFileResult {
   path: string;
   languageId: LanguageId;
   content: string;
+  /** Not text: `content` is empty and the file is offered to the OS default app. */
+  binary?: boolean;
 }
 
 export interface ReadFileRequest {
@@ -13,6 +15,8 @@ export interface ReadFileRequest {
 
 export interface ReadFileResult {
   content: string;
+  /** Not text: `content` is empty rather than undecodable bytes. */
+  binary?: boolean;
 }
 
 export interface ReadFileDataUrlResult {
@@ -116,6 +120,12 @@ export interface GitBaselineResult {
   rootPath?: string;
   content?: string;
   error?: string;
+}
+
+/** Both sides of a changed image as data URLs; a side is absent when the image was added or deleted. */
+export interface GitImageDiffResult {
+  original?: string;
+  modified?: string;
 }
 
 export interface GitChangedFile {

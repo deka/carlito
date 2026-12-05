@@ -3,7 +3,9 @@ import { cp, mkdir, open, readFile, rename, rm, stat, writeFile } from 'node:fs/
 import { basename, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { IPC } from '@shared/ipc';
-import { imageMimeTypeForPath, isBinaryPreviewPath, isPdfPath } from '@shared/image-types';
+import { isBinaryPreviewPath, isPdfPath } from '@shared/image-types';
+import { isBinaryContent } from './binary-content';
+import { readImageDataUrl } from './image-data-url';
 import { languageIdFromPath } from '@shared/language-registry';
 import {
   assertSafeChildName,
@@ -33,6 +35,7 @@ import type {
   FileRenameRequest,
   OpenFileResult,
   ReadFileRequest,
+  ReadFileResult,
   ReadPdfResult,
   SaveAsDialogRequest,
   SaveFileRequest,
@@ -43,26 +46,6 @@ import type {
 } from '@shared/file-types';
 
 export { registerWindowWorkspace } from './workspace-state';
-
-const maxImageFileSize = 10 * 1024 * 1024;
-
-async function readImageDataUrl(path: string): Promise<string> {
-  const mimeType = imageMimeTypeForPath(path);
-  if (!mimeType) throw new Error('Unsupported image type');
-
-  const file = await open(path, 'r');
-  try {
-    const fileStats = await file.stat();
-    if (!fileStats.isFile()) throw new Error('Image path is not a file');
-    if (fileStats.size > maxImageFileSize) throw new Error('Image exceeds the 10 MiB size limit');
-    const content = await file.readFile();
-    if (content.byteLength > maxImageFileSize)
-      throw new Error('Image exceeds the 10 MiB size limit');
-    return `data:${mimeType};base64,${content.toString('base64')}`;
-  } finally {
-    await file.close();
-  }
-}
 
 const maxPdfFileSize = 200 * 1024 * 1024;
 
@@ -79,6 +62,11 @@ async function readPdfBytes(path: string): Promise<Uint8Array> {
   }
 }
 
+async function readTextFile(path: string): Promise<ReadFileResult> {
+  const bytes = await readFile(path);
+  return isBinaryContent(bytes) ? { content: '', binary: true } : { content: bytes.toString('utf8') };
+}
+
 export function registerFileHandlers(): void {
   ipcMain.handle(IPC.fileOpenDialog, async (event): Promise<OpenFileResult | null> => {
     const win = windowFromEvent(event);
@@ -86,23 +74,23 @@ export function registerFileHandlers(): void {
     if (result.canceled || result.filePaths.length === 0) return null;
     const path = result.filePaths[0]!;
     // Images and PDFs are previewed from their bytes; never decode them as text.
-    const content = isBinaryPreviewPath(path) ? '' : await readFile(path, 'utf8');
+    const file = isBinaryPreviewPath(path) ? { content: '' } : await readTextFile(path);
     await registerAllowedFile(win, path);
     return {
       uri: pathToFileURL(path).toString(),
       path,
       languageId: languageIdFromPath(path),
-      content,
+      ...file,
     };
   });
 
   ipcMain.handle(IPC.fileRead, async (event, { path }: ReadFileRequest) => {
     const win = windowFromEvent(event);
     const authorizedPath = await authorizeWindowPath(win, path);
-    const content = await readFile(authorizedPath, 'utf8');
+    const file = await readTextFile(authorizedPath);
     // Detect external edits of open files even when their folder is collapsed.
     watchWorkspaceDirectory(win, dirname(authorizedPath));
-    return { content };
+    return file;
   });
 
   ipcMain.handle(IPC.fileReadDataUrl, async (event, { path }: ReadFileRequest) => {

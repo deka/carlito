@@ -8,6 +8,7 @@ import { pathFromGitDiffUri } from '../git/diffTabs';
 import { titleFromPath } from '../commands/builtin/pathUtils';
 import { activeTabInGroup } from '../store/useEditorStore';
 import { fileUriFromPath } from '../utils/uriUtils';
+import { BinaryChangeNotice, looksBinary } from '../components/preview/BinaryViews';
 
 interface Props {
   groupId: string;
@@ -21,6 +22,9 @@ export function GitDiffEditor({ groupId }: Props) {
   const path = useMemo(() => (tab ? pathFromGitDiffUri(tab.uri) : undefined), [tab?.uri]);
   const [editorReady, setEditorReady] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  // The path whose content turned out binary; keyed so another tab never inherits it.
+  const [binaryPath, setBinaryPath] = useState<string | null>(null);
+  const binary = binaryPath !== null && binaryPath === path;
 
   useEffect(() => {
     if (!containerRef.current || diffEditorRef.current) return;
@@ -65,18 +69,25 @@ export function GitDiffEditor({ groupId }: Props) {
       const baseline = await window.api.git.baseline(path);
       const originalContent = baseline.isGitRepo ? (baseline.content ?? '') : '';
       const fileUri = fileUriFromPath(path);
+      let modifiedBinary = false;
       let modifiedContent = getModel(fileUri)?.getValue();
       if (modifiedContent === undefined) {
         modifiedContent = tab.uri.startsWith('git-diff:') ? undefined : getModel(tab.uri)?.getValue();
       }
       if (modifiedContent === undefined) {
-        modifiedContent = await window.api.file.read(path).then((result) => result.content).catch(() => '');
+        const file = await window.api.file.read(path).catch(() => ({ content: '', binary: false }));
+        modifiedContent = file.content;
+        modifiedBinary = file.binary === true;
       }
       if (cancelled) return;
       const previous = diffEditor.getModel();
       diffEditor.setModel(null);
       previous?.original.dispose();
       previous?.modified.dispose();
+      // The file on disk arrives flagged; git's HEAD version is still raw text to sniff.
+      const isBinary = modifiedBinary || looksBinary(originalContent) || looksBinary(modifiedContent ?? '');
+      setBinaryPath(isBinary ? path : null);
+      if (isBinary) return;
       const original = monaco.editor.createModel(
         originalContent,
         tab.languageId,
@@ -104,7 +115,9 @@ export function GitDiffEditor({ groupId }: Props) {
         {path ? `${titleFromPath(path)} changes` : 'Changes'}
         {error ? <span>{error}</span> : null}
       </div>
-      <div className="editor-host git-diff-host" ref={containerRef} />
+      {/* Stays mounted while hidden: the diff editor lives in it. */}
+      <div className="editor-host git-diff-host" ref={containerRef} hidden={binary} />
+      {binary && path ? <BinaryChangeNotice path={path} /> : null}
     </div>
   );
 }

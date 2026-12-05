@@ -8,6 +8,7 @@ import { registerCommand } from '../registry';
 import { relativePath, rootFor, titleFromPath } from './pathUtils';
 import { isTerminalUri } from '../../terminal/terminalUri';
 import { flushRichEdits } from '../../markdown/pendingRichEdits';
+import { setBinaryFile } from '../../editor/binaryFiles';
 
 function nextUntitledTitle(): string {
   const tabs = useEditorStore.getState().tabs;
@@ -27,7 +28,8 @@ function newFile(): void {
 async function openFile(): Promise<void> {
   const file = await window.api.file.openDialog();
   if (!file) return;
-  const preview = isBinaryPreviewPath(file.path);
+  setBinaryFile(file.path, file.binary);
+  const preview = isBinaryPreviewPath(file.path) || file.binary === true;
   if (!preview) getOrCreateModel(file.uri, file.content, file.languageId);
   if (!useEditorStore.getState().workspace) {
     useEditorStore.getState().setWorkspace(rootFor(file.path));

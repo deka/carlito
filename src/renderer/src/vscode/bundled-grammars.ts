@@ -1,3 +1,4 @@
+import gherkinGrammar from '@shikijs/langs/gherkin';
 import hclGrammar from '@shikijs/langs/hcl';
 import terraformGrammar from '@shikijs/langs/terraform';
 import {
@@ -11,9 +12,9 @@ function grammarBlobUrl(grammar: unknown): string {
 }
 
 const manifest: IExtensionManifest = {
-  name: 'carlo-hcl',
-  displayName: 'Carlo HCL/Terraform Syntax',
-  description: 'HCL and Terraform syntax highlighting bundled with Carlo',
+  name: 'carlo-grammars',
+  displayName: 'Carlo Bundled Syntaxes',
+  description: 'Syntax highlighting bundled with Carlo for languages VS Code does not ship (HCL, Terraform, Gherkin)',
   categories: ['Programming Languages'],
   version: '1.0.0',
   publisher: 'carlo',
@@ -30,6 +31,11 @@ const manifest: IExtensionManifest = {
         aliases: ['Terraform', 'tf', 'tfvars'],
         extensions: ['.tf', '.tfvars'],
       },
+      {
+        id: 'gherkin',
+        aliases: ['Gherkin', 'feature'],
+        extensions: ['.feature'],
+      },
     ],
     grammars: [
       {
@@ -41,6 +47,11 @@ const manifest: IExtensionManifest = {
         language: 'terraform',
         scopeName: 'source.hcl.terraform',
         path: './grammars/terraform.tmLanguage.json',
+      },
+      {
+        language: 'gherkin',
+        scopeName: 'text.gherkin.feature',
+        path: './grammars/gherkin.tmLanguage.json',
       },
     ],
   },
@@ -54,5 +65,6 @@ const { registerFileUrl, whenReady } = registerExtension(
 
 registerFileUrl('./grammars/hcl.tmLanguage.json', grammarBlobUrl(hclGrammar[0]));
 registerFileUrl('./grammars/terraform.tmLanguage.json', grammarBlobUrl(terraformGrammar[0]));
+registerFileUrl('./grammars/gherkin.tmLanguage.json', grammarBlobUrl(gherkinGrammar[0]));
 
-export { whenReady as hclExtensionReady };
+export { whenReady as bundledGrammarsReady };

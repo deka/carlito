@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { FileOperationResult, FileTreeNode, WorkspaceFolderResult } from '@shared/file-types';
-import { isBinaryPreviewPath } from '@shared/image-types';
 import { languageIdFromPath } from '@shared/language-registry';
 import { useEditorStore } from '../../store/useEditorStore';
 import { usePinnedFilesStore } from '../../store/usePinnedFilesStore';
@@ -9,8 +8,9 @@ import type { useWorkspaceTree } from './useWorkspaceTree';
 import type { TreeClipboard, TreeContextMenu, TreeCreatePrompt } from './types';
 import { setTreeRenameHandler } from './treeRename';
 import { hasValidChildName, parentDirectory, separatorFor } from './treeUtils';
-import { relativePath, titleFromPath } from '../../commands/builtin/pathUtils';
+import { relativePath } from '../../commands/builtin/pathUtils';
 import { fileUriFromPath } from '../../utils/uriUtils';
+import { openFileByPath } from '../../editor/openFileByPath';
 import { loadAfterVscodeServices } from '../../vscode/servicesReady';
 
 type WorkspaceTree = ReturnType<typeof useWorkspaceTree>;
@@ -43,25 +43,7 @@ export function useFileTreeOperations({
   }, [createPrompt]);
 
   async function openNode(node: FileTreeNode): Promise<void> {
-    if (isBinaryPreviewPath(node.path)) {
-      useEditorStore
-        .getState()
-        .openFile({ uri: node.uri, path: node.path, languageId: 'plaintext', title: titleFromPath(node.path) });
-      return;
-    }
-    const languageId = languageIdFromPath(node.path);
-    const [file, { getOrCreateModel }] = await Promise.all([
-      window.api.file.read(node.path),
-      loadAfterVscodeServices(() => import('../../editor/models')),
-    ]);
-    getOrCreateModel(node.uri, file.content, languageId);
-    useEditorStore
-      .getState()
-      .openFile({ uri: node.uri, path: node.path, languageId, title: titleFromPath(node.path) });
-    if (workspace) {
-      const { ensureLanguageClient } = await import('../../lsp/LanguageClientService');
-      await ensureLanguageClient(languageId, workspace.rootUri, node.uri).catch(console.error);
-    }
+    await openFileByPath(node.path, node.uri);
   }
 
   function targetDirectory(menu: TreeContextMenu): string | undefined {
