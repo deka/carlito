@@ -1,7 +1,7 @@
 import { join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { GitBranchInfo, GitBranchResult, GitChangedFile, GitFileStatus, GitStatusResult } from '@shared/file-types';
-import { gitExec, gitExecRaw } from './git-exec';
+import { gitExec, gitExecRaw, type GitRunner } from './git-exec';
 import { isPathInsideOrEqual } from './file-operations';
 
 export interface GitStatusContext {
@@ -87,9 +87,9 @@ function parseTrack(track: string | undefined): Pick<GitBranchInfo, 'ahead' | 'b
  * dialog lists them (untracked files one by one, a rename once). Skips
  * `--ignored`, the expensive part of the file tree's status query.
  */
-async function countChangedFiles(path: string): Promise<number | undefined> {
+async function countChangedFiles(git: GitRunner, path: string): Promise<number | undefined> {
   try {
-    const entries = (await gitExecRaw(['status', '--porcelain=v1', '-z', '--untracked-files=all', '--', '.'], path))
+    const entries = (await gitExecRaw(git, ['status', '--porcelain=v1', '-z', '--untracked-files=all', '--', '.'], path))
       .split('\0')
       .filter(Boolean);
     let count = 0;
@@ -110,20 +110,20 @@ async function countChangedFiles(path: string): Promise<number | undefined> {
  * containing `path`. Lighter than `getGitStatus` (no ignored files, no per-file
  * details) so the status bar can call it on every workspace change.
  */
-export async function getGitBranch(path: string): Promise<GitBranchResult> {
+export async function getGitBranch(git: GitRunner, path: string): Promise<GitBranchResult> {
   try {
-    if ((await gitExec(['rev-parse', '--is-inside-work-tree'], path)) !== 'true') return { isGitRepo: false };
+    if ((await gitExec(git, ['rev-parse', '--is-inside-work-tree'], path)) !== 'true') return { isGitRepo: false };
   } catch {
     return { isGitRepo: false };
   }
-  const [branch, changedFiles] = await Promise.all([readBranch(path), countChangedFiles(path)]);
+  const [branch, changedFiles] = await Promise.all([readBranch(git, path), countChangedFiles(git, path)]);
   return { isGitRepo: true, branch, changedFiles };
 }
 
-async function readBranch(path: string): Promise<GitBranchInfo> {
+async function readBranch(git: GitRunner, path: string): Promise<GitBranchInfo> {
   let ref: string;
   try {
-    ref = await gitExec(['symbolic-ref', '-q', 'HEAD'], path);
+    ref = await gitExec(git, ['symbolic-ref', '-q', 'HEAD'], path);
   } catch {
     return { ahead: 0, behind: 0 }; // detached HEAD
   }
@@ -132,7 +132,7 @@ async function readBranch(path: string): Promise<GitBranchInfo> {
   try {
     // Empty for an unborn branch; upstream fields are empty without an upstream.
     const [upstream, track] = (
-      await gitExec(['for-each-ref', '--format=%(upstream:short)%00%(upstream:track,nobracket)', ref], path)
+      await gitExec(git, ['for-each-ref', '--format=%(upstream:short)%00%(upstream:track,nobracket)', ref], path)
     ).split('\0');
     if (upstream) return { ...branch, upstream, ...parseTrack(track) };
   } catch {
@@ -204,10 +204,11 @@ export function gitStatusForNode(
   return descendantStatus;
 }
 
-export async function getGitStatusContext(path: string): Promise<GitStatusContext | undefined> {
+export async function getGitStatusContext(git: GitRunner, path: string): Promise<GitStatusContext | undefined> {
   try {
-    const gitRootPath = await gitExec(['rev-parse', '--show-toplevel'], path);
+    const gitRootPath = await gitExec(git, ['rev-parse', '--show-toplevel'], path);
     const status = await gitExecRaw(
+      git,
       ['status', '--porcelain=v1', '-z', '--branch', '--untracked-files=all', '--ignored=matching'],
       gitRootPath,
     );
@@ -233,8 +234,8 @@ function sidesInside(sides: GitStatusSides | undefined, rootPath: string): GitSt
   return { staged: sides.staged, unstaged: sides.unstaged };
 }
 
-export async function getGitStatus(path: string): Promise<GitStatusResult> {
-  const context = await getGitStatusContext(path);
+export async function getGitStatus(git: GitRunner, path: string): Promise<GitStatusResult> {
+  const context = await getGitStatusContext(git, path);
   if (!context) return { isGitRepo: false, files: [] };
   const files: GitChangedFile[] = [...context.statuses.entries()]
     .filter(

@@ -70,6 +70,8 @@ export interface ExecOptions {
   timeoutMs?: number;
   /** stdout above this size fails the command. */
   maxBytes?: number;
+  /** Environment variables exported on the host before the script runs. */
+  env?: Record<string, string>;
 }
 
 export interface ExecResult {
@@ -351,7 +353,7 @@ export class SshConnection {
   }
 
   private execOnce(script: string, args: readonly string[], options: ExecOptions & { raw?: boolean }): Promise<ExecResult> {
-    const { file, args: sshArgs, env } = this.command(script, args);
+    const { file, args: sshArgs, env } = this.command(script, args, { env: options.env });
     const maxBytes = options.maxBytes ?? defaultMaxBytes;
     return new Promise((resolve, reject) => {
       const child = spawn(file, sshArgs, { env, stdio: ['pipe', 'pipe', 'pipe'] });
