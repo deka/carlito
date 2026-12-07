@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { RemoteCapabilities } from '@shared/remote-types';
 import { sshHostProblem } from '@shared/remote-types';
+import { describeSshFailure, describeSshSpawnFailure } from './ssh-errors';
 
 /**
  * One SSH connection per remote window, through the system `ssh`: the user's
@@ -90,15 +91,6 @@ function sshEnv(): NodeJS.ProcessEnv {
     if (value !== undefined && !key.startsWith('ELECTRON_')) env[key] = value;
   }
   return env;
-}
-
-/** Last lines of ssh's stderr, which explain a failed connection (auth, host key, DNS…). */
-function sshFailure(stderr: string, fallback: string): string {
-  const lines = stderr
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean);
-  return lines.slice(-4).join('\n') || fallback;
 }
 
 /**
@@ -239,11 +231,15 @@ export class SshConnection {
       }, 50);
       const timer = setTimeout(() => {
         master.kill();
-        finish(new Error(`Timed out connecting to ${this.host}.`));
+        finish(
+          new Error(
+            `${this.host} did not answer within ${connectTimeoutMs / 1000} seconds: it may be turned off or unreachable from this network.`,
+          ),
+        );
       }, connectTimeoutMs);
-      master.once('error', (error) => finish(new Error(`Could not run ssh: ${error.message}`)));
+      master.once('error', (error) => finish(new Error(describeSshSpawnFailure(error))));
       master.once('exit', () => {
-        const reason = sshFailure(stderr, `Lost the connection to ${this.host}.`);
+        const reason = describeSshFailure(stderr, this.host, `Lost the connection to ${this.host}.`);
         finish(new Error(reason));
         if (!this.closed) {
           // Later operations fail fast instead of ssh opening fresh connections.
@@ -361,7 +357,7 @@ export class SshConnection {
         // The script may exit without reading its input; the exit code tells.
       });
       child.once('error', (error) => {
-        failure ??= error;
+        failure ??= new Error(describeSshSpawnFailure(error));
       });
       child.once('close', (exitCode) => {
         clearTimeout(timer);
@@ -377,7 +373,7 @@ export class SshConnection {
         // 255 is ssh's own failure (connection lost), not the script's.
         const message =
           exitCode === 255
-            ? sshFailure(stderr, `Lost the connection to ${this.host}.`)
+            ? describeSshFailure(stderr, this.host, `Lost the connection to ${this.host}.`)
             : stderr.trim().split('\n').slice(-3).join('\n') || `Command failed on ${this.host} (exit ${exitCode}).`;
         reject(new RemoteCommandError(message, exitCode, stderr));
       });
