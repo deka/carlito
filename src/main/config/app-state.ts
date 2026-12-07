@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
+import { isRemoteWorkspaceSpec } from '@shared/remote-types';
 import { configHome } from './config-home';
 
 /** Small machine-managed state (not user settings), e.g. the recently opened workspaces. */
@@ -16,6 +17,11 @@ interface CarloAppState {
 }
 
 const maxRecentWorkspaces = 10;
+
+/** Local folders are stored resolved; `ssh://host/path` specs as written. */
+function normalizeWorkspace(path: string): string {
+  return isRemoteWorkspaceSpec(path) ? path : resolve(path);
+}
 
 let cachedState: CarloAppState | undefined;
 let pendingWrite: Promise<void> = Promise.resolve();
@@ -40,7 +46,7 @@ function normalizeState(parsed: unknown): CarloAppState {
     : last
       ? [last]
       : [];
-  const deduped = [...new Set(recent.map((path) => resolve(path)))].slice(0, maxRecentWorkspaces);
+  const deduped = [...new Set(recent.map((path) => normalizeWorkspace(path)))].slice(0, maxRecentWorkspaces);
   return { ...raw, lastWorkspacePath: last, recentWorkspaces: deduped };
 }
 
@@ -82,12 +88,12 @@ export function recentWorkspaces(): readonly string[] {
 }
 
 export function isRecentWorkspace(path: string): boolean {
-  return recentWorkspaces().includes(resolve(path));
+  return recentWorkspaces().includes(normalizeWorkspace(path));
 }
 
 /** Record that a window opened `path` as its workspace. */
 export function rememberWorkspace(path: string): void {
-  const normalized = resolve(path);
+  const normalized = normalizeWorkspace(path);
   const current = recentWorkspaces();
   if (current[0] === normalized && loadAppState().lastWorkspacePath === normalized) return;
   const next = [normalized, ...current.filter((entry) => entry !== normalized)].slice(
@@ -98,7 +104,7 @@ export function rememberWorkspace(path: string): void {
 }
 
 export function removeRecentWorkspace(path: string): void {
-  const normalized = resolve(path);
+  const normalized = normalizeWorkspace(path);
   const current = recentWorkspaces();
   if (!current.includes(normalized)) return;
   setRecentWorkspaces(current.filter((entry) => entry !== normalized));

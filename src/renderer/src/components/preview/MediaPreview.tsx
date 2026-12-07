@@ -30,12 +30,23 @@ export function MediaPreview({ groupId }: Props) {
     const activeTabId = state.groups.find((group) => group.id === groupId)?.activeTabId;
     return state.tabs.find((candidate) => candidate.id === activeTabId)?.path;
   });
+  const remoteHost = useEditorStore((state) => state.workspace?.remote?.host);
   const revision = useFileRevision(path);
   const [error, setError] = useState(false);
 
   useEffect(() => setError(false), [path, revision]);
 
   if (!path) return <div className="media-preview" />;
+  // The player streams from this machine's disk: not for files on an SSH host yet.
+  if (remoteHost) {
+    return (
+      <div className="media-preview">
+        <div className="media-preview-error">
+          <span>Audio and video files on {remoteHost} cannot be played yet.</span>
+        </div>
+      </div>
+    );
+  }
   const src = `${pathToLocalResourceUrl(path)}?v=${revision}`;
   const onError = (): void => setError(true);
 

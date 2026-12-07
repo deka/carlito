@@ -1,4 +1,5 @@
 import type { LanguageId } from './language-registry';
+import type { RemoteWorkspaceInfo } from './remote-types';
 
 export interface OpenFileResult {
   uri: string;
@@ -80,11 +81,13 @@ export interface WorkspaceFolderResult {
   rootUri: string;
   rootPath: string;
   name: string;
+  /** Set when the folder is on another machine, reached over SSH. */
+  remote?: RemoteWorkspaceInfo;
 }
 
 /** A recently opened workspace folder, as listed on the Welcome screen. */
 export interface RecentWorkspace {
-  /** Absolute folder path. */
+  /** Absolute folder path, or `ssh://host/path` for a remote folder. */
   path: string;
   /** Folder name (falls back to the full path for a filesystem root). */
   name: string;

@@ -15,7 +15,21 @@ import { gitCommit, gitDiscard, gitExec, gitExecBytes, gitExecRaw, gitPull, gitP
 import { getGitBranch, getGitStatus } from './git-status';
 import { isPathInsideOrEqual, pathExists } from './file-operations';
 import { imageBytesDataUrl, readImageDataUrl } from './image-data-url';
-import { authorizeWindowPath, windowFromEvent } from './workspace-state';
+import { localFs } from '../remote/workspace-fs';
+import {
+  authorizeWindowPath,
+  isRemoteWindow,
+  notAvailableRemotelyMessage,
+  windowFromEvent,
+} from './workspace-state';
+
+/** Git over SSH is not wired yet: remote windows behave as if outside a repository. */
+function gitUnavailable(event: Electron.IpcMainInvokeEvent): boolean {
+  const win = windowFromEvent(event);
+  return isRemoteWindow(win);
+}
+
+const unavailableAction: GitActionResult = { ok: false, output: notAvailableRemotelyMessage };
 
 const maxPathsPerRequest = 10_000;
 
@@ -105,7 +119,7 @@ async function resolveImageDiff(path: string): Promise<GitImageDiffResult> {
   );
   const [headBytes, modified] = await Promise.all([
     inHead ? gitExecBytes(['show', headObject], rootPath) : undefined,
-    pathExists(path).then((exists) => (exists ? readImageDataUrl(path) : undefined)),
+    pathExists(path).then((exists) => (exists ? readImageDataUrl(localFs, path) : undefined)),
   ]);
   return { original: headBytes ? imageBytesDataUrl(path, headBytes) : undefined, modified };
 }
@@ -114,48 +128,57 @@ export function registerGitHandlers(): void {
   ipcMain.handle(
     IPC.gitStatus,
     async (event, { rootPath }: { rootPath: string }): Promise<GitStatusResult> =>
-      getGitStatus(await authorizeWindowPath(windowFromEvent(event), rootPath)),
+      gitUnavailable(event)
+        ? { isGitRepo: false, files: [] }
+        : getGitStatus(await authorizeWindowPath(windowFromEvent(event), rootPath)),
   );
 
   ipcMain.handle(
     IPC.gitBranch,
     async (event, { rootPath }: { rootPath: string }): Promise<GitBranchResult> =>
-      getGitBranch(await authorizeWindowPath(windowFromEvent(event), rootPath)),
+      gitUnavailable(event)
+        ? { isGitRepo: false }
+        : getGitBranch(await authorizeWindowPath(windowFromEvent(event), rootPath)),
   );
 
   ipcMain.handle(
     IPC.gitPull,
     async (event, { rootPath }: { rootPath: string }): Promise<GitPullResult> =>
-      gitPull(await authorizeWindowPath(windowFromEvent(event), rootPath)),
+      gitUnavailable(event)
+        ? unavailableAction
+        : gitPull(await authorizeWindowPath(windowFromEvent(event), rootPath)),
   );
 
   ipcMain.handle(
     IPC.gitPush,
     async (event, { rootPath }: { rootPath: string }): Promise<GitActionResult> =>
-      gitPush(await authorizeWindowPath(windowFromEvent(event), rootPath)),
+      gitUnavailable(event)
+        ? unavailableAction
+        : gitPush(await authorizeWindowPath(windowFromEvent(event), rootPath)),
   );
 
   ipcMain.handle(
     IPC.gitStage,
     async (event, request: GitPathsRequest): Promise<GitActionResult> =>
-      runOnPaths(windowFromEvent(event), request, gitStage),
+      gitUnavailable(event) ? unavailableAction : runOnPaths(windowFromEvent(event), request, gitStage),
   );
 
   ipcMain.handle(
     IPC.gitUnstage,
     async (event, request: GitPathsRequest): Promise<GitActionResult> =>
-      runOnPaths(windowFromEvent(event), request, gitUnstage),
+      gitUnavailable(event) ? unavailableAction : runOnPaths(windowFromEvent(event), request, gitUnstage),
   );
 
   ipcMain.handle(
     IPC.gitDiscard,
     async (event, request: GitPathsRequest): Promise<GitActionResult> =>
-      runOnPaths(windowFromEvent(event), request, gitDiscard),
+      gitUnavailable(event) ? unavailableAction : runOnPaths(windowFromEvent(event), request, gitDiscard),
   );
 
   ipcMain.handle(
     IPC.gitCommit,
     async (event, request: GitCommitRequest): Promise<GitActionResult> => {
+      if (gitUnavailable(event)) return unavailableAction;
       const message = request?.message;
       if (typeof message !== 'string' || !message.trim()) {
         return { ok: false, output: 'Enter a commit message.' };
@@ -169,6 +192,7 @@ export function registerGitHandlers(): void {
   ipcMain.handle(
     IPC.gitBaseline,
     async (event, { path }: { path: string }): Promise<GitBaselineResult> => {
+      if (gitUnavailable(event)) return { isGitRepo: false, tracked: false };
       const authorizedPath = await authorizeWindowPath(windowFromEvent(event), path);
       try {
         return await resolveBaselineContent(authorizedPath);
@@ -182,6 +206,8 @@ export function registerGitHandlers(): void {
     IPC.gitImageDiff,
     async (event, { path }: { path: string }): Promise<GitImageDiffResult> =>
       // A deleted image still has a HEAD version to show.
-      resolveImageDiff(await authorizeWindowPath(windowFromEvent(event), path, { allowMissing: true })),
+      gitUnavailable(event)
+        ? {}
+        : resolveImageDiff(await authorizeWindowPath(windowFromEvent(event), path, { allowMissing: true })),
   );
 }

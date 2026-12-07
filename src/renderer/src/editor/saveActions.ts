@@ -272,6 +272,28 @@ export async function closeAllTabsWithPrompt(): Promise<boolean> {
   return true;
 }
 
+/**
+ * Asks about each unsaved tab (save, don't save, cancel) without closing any.
+ * False if the user cancelled.
+ */
+export async function settleUnsavedTabs(): Promise<boolean> {
+  flushAllRichEdits();
+  for (const tab of useEditorStore.getState().tabs.filter((candidate) => candidate.dirty)) {
+    if ((await promptToSaveTab(tab)) === 'cancelled') return false;
+  }
+  return true;
+}
+
+/** Closes every tab without asking (after settleUnsavedTabs). */
+export function closeAllTabsNow(): void {
+  for (const group of useEditorStore.getState().groups) {
+    for (const tabId of [...group.tabIds]) {
+      const closed = useEditorStore.getState().closeTabInGroup(tabId, group.id);
+      if (closed && !isUriOpen(closed.uri)) disposeModel(closed.uri);
+    }
+  }
+}
+
 export async function handleWindowCloseRequest(): Promise<void> {
   flushAllRichEdits();
   for (const tab of useEditorStore.getState().tabs.filter((candidate) => candidate.dirty)) {

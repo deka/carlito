@@ -10,6 +10,11 @@ import type {
 import type { CarloUserConfig } from '@shared/app-config';
 import { IPC } from '@shared/ipc';
 import type {
+  RemoteDisconnectedEvent,
+  RemoteHostsResult,
+  RemoteOpenResult,
+} from '@shared/remote-types';
+import type {
   FileCopyRequest,
   FileCreateRequest,
   FileDeleteRequest,
@@ -175,6 +180,14 @@ export const api = Object.freeze({
       ipcRenderer.invoke(IPC.workspaceOpenFolderDialog) as Promise<WorkspaceFolderResult | null>,
     currentFolder: () =>
       ipcRenderer.invoke(IPC.workspaceCurrentFolder) as Promise<WorkspaceFolderResult>,
+    /** Connects over SSH and opens `path` on `host` in this window; the current folder stays on failure. */
+    openRemote: (host: string, path: string) =>
+      ipcRenderer.invoke(IPC.remoteOpen, { host, path }) as Promise<RemoteOpenResult>,
+    /** Host aliases from ~/.ssh/config. */
+    remoteHosts: () => ipcRenderer.invoke(IPC.remoteHosts) as Promise<RemoteHostsResult>,
+    /** The SSH connection of this window's remote folder was lost. */
+    onRemoteDisconnected: (cb: (event: RemoteDisconnectedEvent) => void) =>
+      on<RemoteDisconnectedEvent>(IPC.remoteDisconnected, cb),
     listTree: (
       rootPath: string,
       options?: { watch?: boolean; recursive?: boolean; gitStatus?: boolean },

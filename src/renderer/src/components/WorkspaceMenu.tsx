@@ -3,7 +3,7 @@ import { runCommand } from '../commands/registry';
 import { useContextMenuDismiss } from '../hooks/useContextMenuDismiss';
 import { useRecentWorkspaces } from '../hooks/useRecentWorkspaces';
 import { useEditorStore } from '../store/useEditorStore';
-import { openRecentWorkspace } from '../utils/recentWorkspaces';
+import { openRecentWorkspace, workspaceRecentPath } from '../utils/recentWorkspaces';
 
 const maxRecentShown = 8;
 const viewportMargin = 4;
@@ -51,8 +51,9 @@ export function WorkspaceMenuButton() {
 function WorkspaceMenu({ left, bottom, onClose }: { left: number; bottom: number; onClose: () => void }) {
   const workspace = useEditorStore((state) => state.workspace);
   const recent = useRecentWorkspaces();
-  const entries = recent.filter((entry) => entry.path !== workspace?.rootPath).slice(0, maxRecentShown);
-  const current = workspace ? recent.find((entry) => entry.path === workspace.rootPath) : undefined;
+  const currentPath = workspaceRecentPath(workspace);
+  const entries = recent.filter((entry) => entry.path !== currentPath).slice(0, maxRecentShown);
+  const current = currentPath ? recent.find((entry) => entry.path === currentPath) : undefined;
 
   const run = (action: () => unknown) => {
     onClose();
@@ -80,6 +81,9 @@ function WorkspaceMenu({ left, bottom, onClose }: { left: number; bottom: number
       <button type="button" role="menuitem" onClick={() => run(() => runCommand('workspace.openFolder'))}>
         <span>Open Folder…</span>
         <kbd>Ctrl K</kbd>
+      </button>
+      <button type="button" role="menuitem" onClick={() => run(() => runCommand('workspace.openRemoteFolder'))}>
+        <span>Open Remote Folder (SSH)…</span>
       </button>
       {entries.length > 0 ? (
         <>

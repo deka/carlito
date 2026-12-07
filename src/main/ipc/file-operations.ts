@@ -1,8 +1,9 @@
 import { constants } from 'node:fs';
-import { access, stat } from 'node:fs/promises';
+import { access } from 'node:fs/promises';
 import { basename, extname, join, normalize, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { FileOperationResult } from '@shared/file-types';
+import type { WorkspaceFs } from '../remote/workspace-fs';
 
 export function assertSafeChildName(name: string): void {
   if (!name || name === '.' || name === '..' || name !== basename(name)) {
@@ -20,23 +21,25 @@ export async function pathExists(path: string): Promise<boolean> {
 }
 
 export async function uniqueCopyDestination(
+  fs: WorkspaceFs,
   sourcePath: string,
   destinationDirectory: string,
 ): Promise<string> {
-  const sourceStats = await stat(sourcePath);
+  const isDirectory = (await fs.kind(sourcePath)) === 'directory';
   const sourceName = basename(sourcePath);
-  const extension = sourceStats.isDirectory() ? '' : extname(sourceName);
+  const extension = isDirectory ? '' : extname(sourceName);
   const baseName = extension ? sourceName.slice(0, -extension.length) : sourceName;
+  const exists = async (path: string) => (await fs.kind(path)) !== undefined;
 
   let candidate = join(destinationDirectory, sourceName);
-  if (!(await pathExists(candidate))) return candidate;
+  if (!(await exists(candidate))) return candidate;
 
   candidate = join(destinationDirectory, `${baseName} copy${extension}`);
-  if (!(await pathExists(candidate))) return candidate;
+  if (!(await exists(candidate))) return candidate;
 
   for (let index = 2; ; index += 1) {
     candidate = join(destinationDirectory, `${baseName} copy ${index}${extension}`);
-    if (!(await pathExists(candidate))) return candidate;
+    if (!(await exists(candidate))) return candidate;
   }
 }
 

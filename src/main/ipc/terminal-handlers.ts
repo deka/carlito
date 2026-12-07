@@ -1,4 +1,4 @@
-import { app, ipcMain, type WebContents } from 'electron';
+import { app, BrowserWindow, ipcMain, type WebContents } from 'electron';
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { statSync } from 'node:fs';
@@ -15,6 +15,9 @@ import type {
 } from '@shared/terminal-types';
 import { containerPath, containerTargetFor, type ContainerTarget } from '../devcontainer/devcontainer-service';
 import { toolEnv } from '../devcontainer/tools';
+import type { SshConnection } from '../remote/ssh-connection';
+import { connectPendingRemote } from './remote-handlers';
+import { remoteConnectionFor, workspaceRootFor } from './workspace-state';
 
 /** Terminals per window, keyed by `webContents.id`, then by renderer terminal id. */
 const terminalsByWindow = new Map<number, Map<string, IPty>>();
@@ -137,6 +140,33 @@ function containerShell(target: ContainerTarget, cwd: string | undefined): Shell
   };
 }
 
+/** The user's login shell on the SSH host, in `cwd` (the remote workspace by default). */
+const remoteShellScript = 'cd -- "$1" 2>/dev/null || cd; exec "${SHELL:-/bin/sh}" -l';
+
+function remoteShell(connection: SshConnection, cwd: string): ShellCommand {
+  const command = connection.command(remoteShellScript, [cwd], {
+    tty: true,
+    // Its own connection: terminals would otherwise use up the sessions sshd allows per connection.
+    dedicated: true,
+    env: { TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'carlito' },
+  });
+  const env: Record<string, string> = {};
+  for (const [key, value] of Object.entries(command.env)) {
+    if (value !== undefined) env[key] = value;
+  }
+  return { file: command.file, args: command.args, cwd: homedir(), env };
+}
+
+async function shellFor(sender: WebContents, cwd: string | undefined): Promise<ShellCommand> {
+  const win = BrowserWindow.fromWebContents(sender);
+  // A window started with `carlito ssh://…` may still be connecting: its shell belongs on the host.
+  if (win) await connectPendingRemote(win);
+  const connection = win ? remoteConnectionFor(win) : undefined;
+  if (win && connection) return remoteShell(connection, cwd || workspaceRootFor(win));
+  const target = containerTargetFor(sender);
+  return target ? containerShell(target, cwd) : localShell(cwd);
+}
+
 function validSize(value: number, fallback: number): number {
   return Number.isInteger(value) && value > 0 && value < 10_000 ? value : fallback;
 }
@@ -153,8 +183,7 @@ export function registerTerminalHandlers(): void {
       try {
         // Loaded lazily: the native module is only needed once a terminal is opened.
         const { spawn } = await import('node-pty');
-        const target = containerTargetFor(sender);
-        const shell = target ? containerShell(target, request.cwd) : localShell(request.cwd);
+        const shell = await shellFor(sender, request.cwd);
         const terminal = spawn(shell.file, shell.args, {
           name: 'xterm-256color',
           cols: validSize(request.cols, 80),

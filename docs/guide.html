@@ -51,6 +51,7 @@
 <a href="#agent">Connect your agent</a>
 <a href="#comment">Comment</a>
 <a href="#dictation">Dictation</a>
+<a href="#remote">Remote folders (SSH)</a>
 <a href="#shortcuts">Keyboard shortcuts</a>
 </aside>
 <main class="prose">
@@ -68,7 +69,8 @@
 <p>To start Carlito from a terminal, run <strong>Shell Command: Install 'carlito' Command in PATH</strong> from the command palette (<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>). New versions are announced in the app; download them from the releases page. On a Mac, the shortcuts this guide writes with <kbd>Ctrl</kbd> also work with <kbd>Cmd</kbd>.</p>
 <h3>Start it</h3><p>From the applications menu, or from a terminal:</p>
 <pre><code>carlito            # open the current folder
-carlito ~/project  # open a folder</code></pre>
+carlito ~/project  # open a folder
+carlito ssh://myserver/~/project  # open a folder on another machine</code></pre>
 <p>Running <code>carlito</code> again opens another window; each window has its own folder.</p>
 
 <h2 id="agent">Connect your agent</h2>
@@ -109,6 +111,16 @@ ln -sfn "$PWD/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8" parakeet-v3</code></pr
 <p>A microphone button now shows in the comment bubble. Click it and speak: the text shows in the comment as you talk. Press <kbd>Enter</kbd> or click Send to send it right away, or click the microphone again to read it over first. <kbd>Esc</kbd> drops the recording.</p>
 <p>To skip the click, set <b>Start dictation</b> in the settings: listening then starts as soon as a comment opens with <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>C</kbd>, or for every new comment.</p>
 <div class="note">Any other speech-to-text program works too: Carlito gives it a WAV file (at <code>{file}</code> in the command, or at the end) and takes the text it prints.</div>
+
+<h2 id="remote">Remote folders (SSH)</h2>
+<p>Work on a folder that lives on another machine, as if it were on yours. Carlito uses your own SSH setup: the hosts, keys and options in <code>~/.ssh/config</code>. Nothing is installed on the other machine.</p>
+<ol><li>Open the workspace menu (bottom of the left bar) and choose <strong>Open Remote Folder (SSH)…</strong>, or run it from the command palette.</li>
+<li>Pick a host from your SSH config, or type <code>user@host</code>.</li>
+<li>Type the folder: an absolute path, or <code>~</code> for your home folder.</li></ol>
+<p>From a terminal: <code>carlito ssh://myserver/~/project</code>. Remote folders also show up in your recent folders.</p>
+<p>The status bar shows <strong>SSH: myserver</strong>. If the connection drops, it says so; click it to reconnect.</p>
+<div class="note">Carlito cannot type a password for you: connect once with <code>ssh myserver</code> from a terminal, and keep your key loaded in your SSH agent. The other machine must run Linux.</div>
+<p>Files, the file tree and the terminal work on the other machine. Not available on remote folders yet: Source Control, find in files, language intelligence, the agent, and audio or video playback. If <code>inotifywait</code> (package <code>inotify-tools</code>) is installed there, changes made outside Carlito show up right away.</p>
 
 <h2 id="shortcuts">Keyboard shortcuts</h2>
 <p>In a terminal, keys go to the shell (<kbd>Ctrl</kbd>+<kbd>C</kbd>, <kbd>Ctrl</kbd>+<kbd>W</kbd>, <kbd>Ctrl</kbd>+<kbd>P</kbd>…); only <kbd>Ctrl</kbd>+<kbd>Shift</kbd> and <kbd>Ctrl</kbd>+<kbd>Alt</kbd> shortcuts reach Carlito. Copy and paste there with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd>, or right-click.</p>

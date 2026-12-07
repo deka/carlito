@@ -1,9 +1,10 @@
 import { BrowserWindow, ipcMain } from 'electron';
 import { stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { basename, sep } from 'node:path';
+import { basename, posix, sep } from 'node:path';
 import type { RecentWorkspace, RecentWorkspaceRequest, WorkspaceFolderResult } from '@shared/file-types';
 import { IPC } from '@shared/ipc';
+import { isRemoteWorkspaceSpec, parseRemoteWorkspace } from '@shared/remote-types';
 import {
   clearRecentWorkspaces,
   isRecentWorkspace,
@@ -11,7 +12,9 @@ import {
   recentWorkspaces,
   removeRecentWorkspace,
 } from '../config/app-state';
-import { openWindowWorkspace, windowFromEvent } from './workspace-state';
+import { openRemoteWindowWorkspace, openWindowWorkspace, windowFromEvent } from './workspace-state';
+
+const posixBasename = (path: string) => posix.basename(path);
 
 async function isDirectory(path: string): Promise<boolean> {
   try {
@@ -28,6 +31,10 @@ function displayPath(path: string, home: string): string {
 }
 
 export function toRecentWorkspace(path: string, home = homedir()): RecentWorkspace {
+  const remote = parseRemoteWorkspace(path);
+  if (remote) {
+    return { path, name: posixBasename(remote.path) || remote.path, displayPath: `${remote.host}:${remote.path}` };
+  }
   return { path, name: basename(path) || path, displayPath: displayPath(path, home) };
 }
 
@@ -40,7 +47,10 @@ export function registerRecentWorkspaceHandlers(): void {
   ipcMain.handle(IPC.workspaceRecentList, async (): Promise<RecentWorkspace[]> => {
     // Folders may live on unmounted drives: hide missing ones here (opening one drops it).
     const paths = [...recentWorkspaces()];
-    const exists = await Promise.all(paths.map(isDirectory));
+    // Remote folders are only checked when opened (that needs a connection).
+    const exists = await Promise.all(
+      paths.map((path) => (isRemoteWorkspaceSpec(path) ? parseRemoteWorkspace(path) !== undefined : isDirectory(path))),
+    );
     const home = homedir();
     return paths.filter((_, index) => exists[index]).map((path) => toRecentWorkspace(path, home));
   });
@@ -52,6 +62,10 @@ export function registerRecentWorkspaceHandlers(): void {
       const path = requestedPath(request);
       // Only folders the user opened before may be granted, like a dialog pick.
       if (!path || !isRecentWorkspace(path)) return null;
+      const remote = parseRemoteWorkspace(path);
+      // A failed connection throws: the renderer shows why and keeps the current folder.
+      if (remote) return openRemoteWindowWorkspace(win, remote);
+      if (isRemoteWorkspaceSpec(path)) return null;
       if (!(await isDirectory(path))) {
         removeRecentWorkspace(path);
         return null;

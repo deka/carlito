@@ -1,17 +1,19 @@
 import { runCommand } from '../commands/registry';
 import { useRecentWorkspaces } from '../hooks/useRecentWorkspaces';
 import { useEditorStore } from '../store/useEditorStore';
-import { openRecentWorkspace } from '../utils/recentWorkspaces';
+import { openRecentWorkspace, workspaceRecentPath } from '../utils/recentWorkspaces';
 
 const shortcuts = [
   { label: 'Open a file', detail: 'Start with something local', keys: 'Ctrl O', command: 'file.open', icon: 'file' },
   { label: 'Open a workspace', detail: 'Bring a project into Carlito', keys: null, command: 'workspace.openFolder', icon: 'folder' },
+  { label: 'Open a remote folder', detail: 'Work on another machine over SSH', keys: null, command: 'workspace.openRemoteFolder', icon: 'remote' },
   { label: 'Quick open', detail: 'Jump anywhere, instantly', keys: 'Ctrl P', command: 'workbench.action.quickOpen', icon: 'search' },
 ] as const;
 
 const actionIcons = {
   file: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.75h8l4 4v12.5H6z" /><path d="M14 3.75v4h4" /></svg>,
   folder: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.75 6.5h6l1.75 2h8.75v10.75H3.75z" /></svg>,
+  remote: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.75 5.25h16.5v10.5H3.75z" /><path d="M9 19.5h6M12 15.75v3.75" /></svg>,
   search: <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.75" /><path d="m15 15 4.25 4.25" /></svg>,
 };
 
@@ -101,7 +103,7 @@ const maxRecentShown = 5;
 
 function RecentWorkspaces() {
   const recent = useRecentWorkspaces();
-  const currentRoot = useEditorStore((state) => state.workspace?.rootPath);
+  const currentRoot = useEditorStore((state) => workspaceRecentPath(state.workspace));
 
   const entries = recent.filter((entry) => entry.path !== currentRoot).slice(0, maxRecentShown);
   if (entries.length === 0) return null;

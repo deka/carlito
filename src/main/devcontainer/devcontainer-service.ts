@@ -11,7 +11,7 @@ import type {
 } from '@shared/devcontainer-types';
 import { IPC } from '@shared/ipc';
 import { isDevcontainerWorkspace, setDevcontainerWorkspace } from '../config/app-state';
-import { workspaceRootFor } from '../ipc/workspace-state';
+import { isRemoteWindow, workspaceRootFor } from '../ipc/workspace-state';
 import { startGpgForwarding, type GpgForwarding } from './gpg-forward';
 import { findTool, toolEnv } from './tools';
 
@@ -89,6 +89,7 @@ function cancel(entry: WindowDevcontainer): void {
 function checkedRoot(sender: WebContents, rootPath: unknown): string {
   const win = BrowserWindow.fromWebContents(sender);
   if (!win || typeof rootPath !== 'string') throw new Error('Window not found');
+  if (isRemoteWindow(win)) throw new Error('Dev containers are not available for remote (SSH) folders.');
   const root = workspaceRootFor(win);
   if (resolve(rootPath) !== root) throw new Error('This folder is not open in the current window.');
   return root;
@@ -255,7 +256,7 @@ function start(sender: WebContents, entry: WindowDevcontainer, rebuild: boolean)
 export function containerTargetFor(sender: WebContents): ContainerTarget | undefined {
   const entry = byWindow.get(sender.id);
   const win = BrowserWindow.fromWebContents(sender);
-  if (!entry?.target || !win || workspaceRootFor(win) !== entry.rootPath) return undefined;
+  if (!entry?.target || !win || isRemoteWindow(win) || workspaceRootFor(win) !== entry.rootPath) return undefined;
   return entry.target;
 }
 
@@ -268,6 +269,9 @@ export function containerPath(target: ContainerTarget, hostPath: string): string
 
 export function registerDevcontainerHandlers(): void {
   ipcMain.handle(IPC.devcontainerState, (event, request: DevcontainerStateRequest): DevcontainerState => {
+    // Dev containers run with this machine's docker: not for folders on an SSH host.
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (win && isRemoteWindow(win)) return { status: 'none' };
     const entry = entryFor(event.sender, checkedRoot(event.sender, request?.rootPath));
     // Workspaces last used in their container reopen in it.
     if (entry.state.status === 'available' && isDevcontainerWorkspace(entry.rootPath)) {

@@ -10,7 +10,7 @@ import type {
 } from '@shared/agent-types';
 import { AcpAgent } from '../agent/AcpAgent';
 import { loadUserConfig } from '../config/user-config';
-import { windowFromEvent, workspaceRootFor } from './workspace-state';
+import { isRemoteWindow, notAvailableRemotelyMessage, windowFromEvent, workspaceRootFor } from './workspace-state';
 
 /** One agent per window, keyed by `webContents.id`. */
 const agents = new Map<number, AcpAgent>();
@@ -33,8 +33,14 @@ function stopAgent(webContentsId: number): void {
  */
 function agentFor(event: IpcMainInvokeEvent): AcpAgent | undefined {
   const { sender } = event;
+  const win = windowFromEvent(event);
+  // The agent runs on this machine: it cannot work in a folder on an SSH host yet.
+  if (isRemoteWindow(win)) {
+    stopAgent(sender.id);
+    return undefined;
+  }
   const config = loadUserConfig().agent;
-  const cwd = workspaceRootFor(windowFromEvent(event));
+  const cwd = workspaceRootFor(win);
   const current = agents.get(sender.id);
   if (
     current &&
@@ -73,6 +79,9 @@ function agentFor(event: IpcMainInvokeEvent): AcpAgent | undefined {
 export function registerAgentHandlers(): void {
   ipcMain.handle(IPC.agentStart, async (event): Promise<AgentStatus> => {
     const agent = agentFor(event);
+    if (!agent && isRemoteWindow(windowFromEvent(event))) {
+      return { state: 'error', error: notAvailableRemotelyMessage };
+    }
     if (!agent) return { state: 'stopped' };
     await agent.start().catch(() => {});
     return agent.currentStatus();
@@ -81,6 +90,7 @@ export function registerAgentHandlers(): void {
     IPC.agentPrompt,
     async (event, request: AgentPromptRequest): Promise<AgentPromptResult> => {
       const agent = agentFor(event);
+      if (!agent && isRemoteWindow(windowFromEvent(event))) return { error: notAvailableRemotelyMessage };
       if (!agent) return { error: 'No agent is configured.' };
       return agent.prompt(request.blocks, request.commentIds);
     },

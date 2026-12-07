@@ -1,6 +1,7 @@
 import { existsSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { parse, resolve } from 'node:path';
+import { isRemoteWorkspaceSpec } from '@shared/remote-types';
 import { lastWorkspacePath } from './config/app-state';
 
 function isDirectory(path: string): boolean {
@@ -38,11 +39,13 @@ export function initialWorkspacePath(argv: string[] = process.argv, cwd: string 
   // is ever treated as a workspace candidate.
   const sliceFrom = 2;
 
+  // `ssh://host/path` opens a folder on an SSH host: kept as is, connected by the
+  // window (which says why when the address is invalid).
   const candidates = argv
     .slice(sliceFrom)
     .filter((arg) => !arg.startsWith('-'))
-    .map((arg) => resolve(cwd, arg))
-    .filter(isDirectory);
+    .map((arg) => (isRemoteWorkspaceSpec(arg) ? arg : resolve(cwd, arg)))
+    .filter((arg) => isRemoteWorkspaceSpec(arg) || isDirectory(arg));
 
   if (candidates.length > 0) return candidates.at(-1)!;
   return defaultWorkspacePath(cwd);
