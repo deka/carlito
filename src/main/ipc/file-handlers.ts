@@ -16,6 +16,7 @@ import {
 import { rememberWorkspace } from '../config/app-state';
 import type { WorkspaceFs } from '../remote/workspace-fs';
 import { getGitStatusContext } from './git-status';
+import { gitRunnerFor } from './git-handlers';
 import { replaceInFile, searchWorkspace } from './workspace-search';
 import {
   authorizeWindowPath,
@@ -294,14 +295,14 @@ export function registerFileHandlers(): void {
     ) => {
       const win = windowFromEvent(event);
       const { fs, path: authorizedRoot } = await workspacePath(win, rootPath);
+      const git = gitRunnerFor(win);
       if (shouldWatch) ensureWorkspaceWatcher(win, workspaceRootFor(win));
       // Watch every directory shown in the tree (the watcher is non-recursive).
       if (!recursive) watchWorkspaceDirectory(win, authorizedRoot);
       return {
         children: await listTree(fs, authorizedRoot, {
           recursive,
-          // Git over SSH is not wired yet: remote trees show no decorations.
-          gitStatus: gitStatus && !fs.remote ? await getGitStatusContext(authorizedRoot) : undefined,
+          gitStatus: gitStatus && git ? await getGitStatusContext(git, authorizedRoot) : undefined,
         }),
       };
     },

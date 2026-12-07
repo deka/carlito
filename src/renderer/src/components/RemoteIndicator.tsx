@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useEditorStore } from '../store/useEditorStore';
 
 /** Not wired over SSH yet, whatever the host has installed. */
-const notYetRemote = 'Source Control, Find in Files, language servers and the agent';
+const notYetRemote = 'Find in Files, language servers and the agent';
 
 /** Status bar item for a folder on an SSH host: where it is, what works, reconnect when lost. */
 export function RemoteIndicator() {

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { RemoteCapabilities } from '@shared/remote-types';
 import { sshHostProblem } from '@shared/remote-types';
+import { describeSshFailure, describeSshSpawnFailure } from './ssh-errors';
 
 /**
  * One SSH connection per remote window, through the system `ssh`: the user's
@@ -69,6 +70,8 @@ export interface ExecOptions {
   timeoutMs?: number;
   /** stdout above this size fails the command. */
   maxBytes?: number;
+  /** Environment variables exported on the host before the script runs. */
+  env?: Record<string, string>;
 }
 
 export interface ExecResult {
@@ -92,15 +95,6 @@ function sshEnv(): NodeJS.ProcessEnv {
   return env;
 }
 
-/** Last lines of ssh's stderr, which explain a failed connection (auth, host key, DNS…). */
-function sshFailure(stderr: string, fallback: string): string {
-  const lines = stderr
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean);
-  return lines.slice(-4).join('\n') || fallback;
-}
-
 /**
  * Asks the login shell for PATH (tools installed in ~/.local/bin, nvm, cargo…
  * are missing from the PATH of a non-interactive session), then reports what
@@ -118,6 +112,17 @@ const probeScript = [
   'if [ -d "$root" ]; then echo "root=$(cd -- "$root" && pwd -P)"; else echo "missing=$root"; fi',
   'for tool in git rg inotifywait realpath mktemp base64; do command -v "$tool" >/dev/null 2>&1 && echo "has=$tool"; done',
   "find / -maxdepth 0 -printf '' >/dev/null 2>&1 && echo has=gnufind",
+  'true',
+].join('\n');
+
+const maxListedDirectories = 5000;
+
+/** `$1` is the folder; prints the names of its sub-folders, NUL-separated. */
+const listDirectoriesScript = [
+  'dir=$1',
+  'case $dir in "~") dir=$HOME ;; "~/"*) dir=$HOME/${dir#??} ;; esac',
+  'cd -- "$dir" 2>/dev/null || exit 0',
+  "find . -mindepth 1 -maxdepth 1 -xtype d -printf '%f\\0' 2>/dev/null",
   'true',
 ].join('\n');
 
@@ -172,11 +177,22 @@ export class SshConnection {
     return ['-o', `ControlPath=${this.controlPath}`, '-o', 'ControlMaster=no', '-o', 'BatchMode=yes'];
   }
 
-  /** Opens the master connection and checks the host and folder. Throws a readable message. */
-  async connect(requestedPath: string): Promise<void> {
+  get isClosed(): boolean {
+    return this.closed;
+  }
+
+  /** Opens the master connection (once). Throws a readable message. */
+  async open(): Promise<void> {
+    if (this.closed) throw new Error(`Disconnected from ${this.host}.`);
+    if (this.controlDir) return;
     // Short and private: socket paths are limited to ~104 bytes on macOS.
     this.controlDir = await mkdtemp(join(tmpdir(), 'carlito-ssh-'));
     await this.startMaster();
+  }
+
+  /** Opens the master connection if needed, then checks the host and folder. Throws a readable message. */
+  async connect(requestedPath: string): Promise<void> {
+    await this.open();
     const probe = parseProbe(
       (await this.runScript(probeScript, [requestedPath], { timeoutMs: probeTimeoutMs, raw: true })).stdout.toString(
         'utf8',
@@ -239,11 +255,15 @@ export class SshConnection {
       }, 50);
       const timer = setTimeout(() => {
         master.kill();
-        finish(new Error(`Timed out connecting to ${this.host}.`));
+        finish(
+          new Error(
+            `${this.host} did not answer within ${connectTimeoutMs / 1000} seconds: it may be turned off or unreachable from this network.`,
+          ),
+        );
       }, connectTimeoutMs);
-      master.once('error', (error) => finish(new Error(`Could not run ssh: ${error.message}`)));
+      master.once('error', (error) => finish(new Error(describeSshSpawnFailure(error))));
       master.once('exit', () => {
-        const reason = sshFailure(stderr, `Lost the connection to ${this.host}.`);
+        const reason = describeSshFailure(stderr, this.host, `Lost the connection to ${this.host}.`);
         finish(new Error(reason));
         if (!this.closed) {
           // Later operations fail fast instead of ssh opening fresh connections.
@@ -333,7 +353,7 @@ export class SshConnection {
   }
 
   private execOnce(script: string, args: readonly string[], options: ExecOptions & { raw?: boolean }): Promise<ExecResult> {
-    const { file, args: sshArgs, env } = this.command(script, args);
+    const { file, args: sshArgs, env } = this.command(script, args, { env: options.env });
     const maxBytes = options.maxBytes ?? defaultMaxBytes;
     return new Promise((resolve, reject) => {
       const child = spawn(file, sshArgs, { env, stdio: ['pipe', 'pipe', 'pipe'] });
@@ -361,7 +381,7 @@ export class SshConnection {
         // The script may exit without reading its input; the exit code tells.
       });
       child.once('error', (error) => {
-        failure ??= error;
+        failure ??= new Error(describeSshSpawnFailure(error));
       });
       child.once('close', (exitCode) => {
         clearTimeout(timer);
@@ -377,12 +397,29 @@ export class SshConnection {
         // 255 is ssh's own failure (connection lost), not the script's.
         const message =
           exitCode === 255
-            ? sshFailure(stderr, `Lost the connection to ${this.host}.`)
+            ? describeSshFailure(stderr, this.host, `Lost the connection to ${this.host}.`)
             : stderr.trim().split('\n').slice(-3).join('\n') || `Command failed on ${this.host} (exit ${exitCode}).`;
         reject(new RemoteCommandError(message, exitCode, stderr));
       });
       child.stdin.end(options.stdin ?? '');
     });
+  }
+
+  /**
+   * Names of the folders in `path` (absolute, `~` or `~/…`; links to folders
+   * included), for completing a path before a folder is opened. Empty when
+   * `path` is not a readable folder.
+   */
+  async listDirectories(path: string): Promise<string[]> {
+    const result = await this.runScript(listDirectoriesScript, [path], { timeoutMs: probeTimeoutMs, raw: true });
+    if (result.exitCode === 255) {
+      throw new Error(describeSshFailure(result.stderr, this.host, `Lost the connection to ${this.host}.`));
+    }
+    return result.stdout
+      .toString('utf8')
+      .split('\0')
+      .filter((name) => name && name !== '.' && name !== '..')
+      .slice(0, maxListedDirectories);
   }
 
   async close(): Promise<void> {

@@ -11,32 +11,61 @@ import type {
   GitPullResult,
   GitStatusResult,
 } from '@shared/file-types';
-import { gitCommit, gitDiscard, gitExec, gitExecBytes, gitExecRaw, gitPull, gitPush, gitStage, gitUnstage } from './git-exec';
-import { getGitBranch, getGitStatus } from './git-status';
-import { isPathInsideOrEqual, pathExists } from './file-operations';
-import { imageBytesDataUrl, readImageDataUrl } from './image-data-url';
-import { localFs } from '../remote/workspace-fs';
 import {
-  authorizeWindowPath,
+  gitCommit,
+  gitDiscard,
+  gitExec,
+  gitExecBytes,
+  gitExecRaw,
+  gitPull,
+  gitPush,
+  gitStage,
+  gitUnstage,
+  localGit,
+  remoteGit,
+  type GitRunner,
+} from './git-exec';
+import { getGitBranch, getGitStatus } from './git-status';
+import { isPathInsideOrEqual } from './file-operations';
+import { imageBytesDataUrl, readImageDataUrl } from './image-data-url';
+import type { SshConnection } from '../remote/ssh-connection';
+import type { WorkspaceFs } from '../remote/workspace-fs';
+import {
+  authorizeWorkspacePath,
   isRemoteWindow,
   notAvailableRemotelyMessage,
+  remoteConnectionFor,
   windowFromEvent,
+  workspaceFsFor,
 } from './workspace-state';
 
-/** Git over SSH is not wired yet: remote windows behave as if outside a repository. */
-function gitUnavailable(event: Electron.IpcMainInvokeEvent): boolean {
-  const win = windowFromEvent(event);
-  return isRemoteWindow(win);
+const remoteRunners = new WeakMap<SshConnection, GitRunner>();
+
+/**
+ * Where git runs for this window: this machine, or the window's SSH host.
+ * Undefined while a remote window is still connecting, or when the host has
+ * no git: the window then behaves as if outside a repository.
+ */
+export function gitRunnerFor(win: BrowserWindow): GitRunner | undefined {
+  if (!isRemoteWindow(win)) return localGit;
+  const connection = remoteConnectionFor(win);
+  if (!connection?.capabilities.git) return undefined;
+  let runner = remoteRunners.get(connection);
+  if (!runner) {
+    runner = remoteGit(connection);
+    remoteRunners.set(connection, runner);
+  }
+  return runner;
 }
 
 const unavailableAction: GitActionResult = { ok: false, output: notAvailableRemotelyMessage };
 
 const maxPathsPerRequest = 10_000;
 
-async function gitRootFor(win: BrowserWindow, rootPath: string): Promise<string | undefined> {
-  const authorizedRoot = await authorizeWindowPath(win, rootPath);
+async function gitRootFor(git: GitRunner, win: BrowserWindow, rootPath: string): Promise<string | undefined> {
+  const authorizedRoot = await authorizeWorkspacePath(win, rootPath);
   try {
-    return await gitExec(['rev-parse', '--show-toplevel'], authorizedRoot);
+    return await gitExec(git, ['rev-parse', '--show-toplevel'], authorizedRoot);
   } catch {
     return undefined;
   }
@@ -58,7 +87,7 @@ async function authorizeRepoPaths(win: BrowserWindow, gitRoot: string, paths: un
       const normalizedPath = normalize(path);
       const name = basename(normalizedPath);
       if (!name || name === '..' || name === '.git') throw new Error(`Invalid path: ${path}`);
-      const parent = await authorizeWindowPath(win, dirname(normalizedPath), { allowMissing: true });
+      const parent = await authorizeWorkspacePath(win, dirname(normalizedPath), { allowMissing: true });
       const authorizedPath = join(parent, name);
       if (authorizedPath === gitRoot || !isPathInsideOrEqual(authorizedPath, gitRoot)) {
         throw new Error(`Path is outside the repository: ${path}`);
@@ -69,28 +98,31 @@ async function authorizeRepoPaths(win: BrowserWindow, gitRoot: string, paths: un
 }
 
 async function runOnPaths(
-  win: BrowserWindow,
+  event: Electron.IpcMainInvokeEvent,
   request: GitPathsRequest,
-  run: (gitRoot: string, paths: string[]) => Promise<GitActionResult>,
+  run: (git: GitRunner, gitRoot: string, paths: string[]) => Promise<GitActionResult>,
 ): Promise<GitActionResult> {
-  const gitRoot = await gitRootFor(win, request?.rootPath);
+  const win = windowFromEvent(event);
+  const git = gitRunnerFor(win);
+  if (!git) return unavailableAction;
+  const gitRoot = await gitRootFor(git, win, request?.rootPath);
   if (!gitRoot) return { ok: false, output: 'This folder is not a git repository.' };
-  return run(gitRoot, await authorizeRepoPaths(win, gitRoot, request.paths));
+  return run(git, gitRoot, await authorizeRepoPaths(win, gitRoot, request.paths));
 }
 
-async function resolveBaselineContent(path: string): Promise<GitBaselineResult> {
+async function resolveBaselineContent(git: GitRunner, path: string): Promise<GitBaselineResult> {
   const cwd = dirname(path);
-  const rootPath = await gitExec(['rev-parse', '--show-toplevel'], cwd);
+  const rootPath = await gitExec(git, ['rev-parse', '--show-toplevel'], cwd);
   const relativePath = relative(rootPath, path);
 
   try {
-    await gitExec(['ls-files', '--error-unmatch', '--', relativePath], rootPath);
+    await gitExec(git, ['ls-files', '--error-unmatch', '--', relativePath], rootPath);
   } catch {
     return { isGitRepo: true, tracked: false, rootPath, content: '' };
   }
 
   try {
-    const content = await gitExecRaw(['show', `HEAD:${relativePath}`], rootPath);
+    const content = await gitExecRaw(git, ['show', `HEAD:${relativePath}`], rootPath);
     return { isGitRepo: true, tracked: true, rootPath, content };
   } catch (error) {
     return {
@@ -107,19 +139,19 @@ async function resolveBaselineContent(path: string): Promise<GitBaselineResult> 
  * Both sides of a changed image: the HEAD version and the file on disk. A side
  * is absent when the image is new (not in HEAD) or deleted (not on disk).
  */
-async function resolveImageDiff(path: string): Promise<GitImageDiffResult> {
+async function resolveImageDiff(git: GitRunner, fs: WorkspaceFs, path: string): Promise<GitImageDiffResult> {
   // The image's folder may have been deleted with it: ask git from the closest folder left.
   let cwd = dirname(path);
-  while (!(await pathExists(cwd)) && dirname(cwd) !== cwd) cwd = dirname(cwd);
-  const rootPath = await gitExec(['rev-parse', '--show-toplevel'], cwd);
+  while (!(await git.exists(cwd)) && dirname(cwd) !== cwd) cwd = dirname(cwd);
+  const rootPath = await gitExec(git, ['rev-parse', '--show-toplevel'], cwd);
   const headObject = `HEAD:${relative(rootPath, path)}`;
-  const inHead = await gitExec(['cat-file', '-e', headObject], rootPath).then(
+  const inHead = await gitExec(git, ['cat-file', '-e', headObject], rootPath).then(
     () => true,
     () => false,
   );
   const [headBytes, modified] = await Promise.all([
-    inHead ? gitExecBytes(['show', headObject], rootPath) : undefined,
-    pathExists(path).then((exists) => (exists ? readImageDataUrl(localFs, path) : undefined)),
+    inHead ? gitExecBytes(git, ['show', headObject], rootPath) : undefined,
+    git.exists(path).then((exists) => (exists ? readImageDataUrl(fs, path) : undefined)),
   ]);
   return { original: headBytes ? imageBytesDataUrl(path, headBytes) : undefined, modified };
 }
@@ -127,75 +159,73 @@ async function resolveImageDiff(path: string): Promise<GitImageDiffResult> {
 export function registerGitHandlers(): void {
   ipcMain.handle(
     IPC.gitStatus,
-    async (event, { rootPath }: { rootPath: string }): Promise<GitStatusResult> =>
-      gitUnavailable(event)
-        ? { isGitRepo: false, files: [] }
-        : getGitStatus(await authorizeWindowPath(windowFromEvent(event), rootPath)),
+    async (event, { rootPath }: { rootPath: string }): Promise<GitStatusResult> => {
+      const win = windowFromEvent(event);
+      const git = gitRunnerFor(win);
+      if (!git) return { isGitRepo: false, files: [] };
+      return getGitStatus(git, await authorizeWorkspacePath(win, rootPath));
+    },
   );
 
   ipcMain.handle(
     IPC.gitBranch,
-    async (event, { rootPath }: { rootPath: string }): Promise<GitBranchResult> =>
-      gitUnavailable(event)
-        ? { isGitRepo: false }
-        : getGitBranch(await authorizeWindowPath(windowFromEvent(event), rootPath)),
+    async (event, { rootPath }: { rootPath: string }): Promise<GitBranchResult> => {
+      const win = windowFromEvent(event);
+      const git = gitRunnerFor(win);
+      if (!git) return { isGitRepo: false };
+      return getGitBranch(git, await authorizeWorkspacePath(win, rootPath));
+    },
   );
 
   ipcMain.handle(
     IPC.gitPull,
-    async (event, { rootPath }: { rootPath: string }): Promise<GitPullResult> =>
-      gitUnavailable(event)
-        ? unavailableAction
-        : gitPull(await authorizeWindowPath(windowFromEvent(event), rootPath)),
+    async (event, { rootPath }: { rootPath: string }): Promise<GitPullResult> => {
+      const win = windowFromEvent(event);
+      const git = gitRunnerFor(win);
+      if (!git) return unavailableAction;
+      return gitPull(git, await authorizeWorkspacePath(win, rootPath));
+    },
   );
 
   ipcMain.handle(
     IPC.gitPush,
-    async (event, { rootPath }: { rootPath: string }): Promise<GitActionResult> =>
-      gitUnavailable(event)
-        ? unavailableAction
-        : gitPush(await authorizeWindowPath(windowFromEvent(event), rootPath)),
+    async (event, { rootPath }: { rootPath: string }): Promise<GitActionResult> => {
+      const win = windowFromEvent(event);
+      const git = gitRunnerFor(win);
+      if (!git) return unavailableAction;
+      return gitPush(git, await authorizeWorkspacePath(win, rootPath));
+    },
   );
 
-  ipcMain.handle(
-    IPC.gitStage,
-    async (event, request: GitPathsRequest): Promise<GitActionResult> =>
-      gitUnavailable(event) ? unavailableAction : runOnPaths(windowFromEvent(event), request, gitStage),
-  );
-
-  ipcMain.handle(
-    IPC.gitUnstage,
-    async (event, request: GitPathsRequest): Promise<GitActionResult> =>
-      gitUnavailable(event) ? unavailableAction : runOnPaths(windowFromEvent(event), request, gitUnstage),
-  );
-
-  ipcMain.handle(
-    IPC.gitDiscard,
-    async (event, request: GitPathsRequest): Promise<GitActionResult> =>
-      gitUnavailable(event) ? unavailableAction : runOnPaths(windowFromEvent(event), request, gitDiscard),
-  );
+  ipcMain.handle(IPC.gitStage, (event, request: GitPathsRequest) => runOnPaths(event, request, gitStage));
+  ipcMain.handle(IPC.gitUnstage, (event, request: GitPathsRequest) => runOnPaths(event, request, gitUnstage));
+  ipcMain.handle(IPC.gitDiscard, (event, request: GitPathsRequest) => runOnPaths(event, request, gitDiscard));
 
   ipcMain.handle(
     IPC.gitCommit,
     async (event, request: GitCommitRequest): Promise<GitActionResult> => {
-      if (gitUnavailable(event)) return unavailableAction;
+      const win = windowFromEvent(event);
+      const git = gitRunnerFor(win);
+      if (!git) return unavailableAction;
       const message = request?.message;
       if (typeof message !== 'string' || !message.trim()) {
         return { ok: false, output: 'Enter a commit message.' };
       }
-      const gitRoot = await gitRootFor(windowFromEvent(event), request.rootPath);
+      const gitRoot = await gitRootFor(git, win, request.rootPath);
       if (!gitRoot) return { ok: false, output: 'This folder is not a git repository.' };
-      return gitCommit(gitRoot, message);
+      return gitCommit(git, gitRoot, message);
     },
   );
 
   ipcMain.handle(
     IPC.gitBaseline,
     async (event, { path }: { path: string }): Promise<GitBaselineResult> => {
-      if (gitUnavailable(event)) return { isGitRepo: false, tracked: false };
-      const authorizedPath = await authorizeWindowPath(windowFromEvent(event), path);
+      const win = windowFromEvent(event);
+      const git = gitRunnerFor(win);
+      if (!git) return { isGitRepo: false, tracked: false };
+      const authorizedPath = await authorizeWorkspacePath(win, path);
       try {
-        return await resolveBaselineContent(authorizedPath);
+        return await resolveBaselineContent(git, authorizedPath);
       } catch {
         return { isGitRepo: false, tracked: false };
       }
@@ -204,10 +234,13 @@ export function registerGitHandlers(): void {
 
   ipcMain.handle(
     IPC.gitImageDiff,
-    async (event, { path }: { path: string }): Promise<GitImageDiffResult> =>
+    async (event, { path }: { path: string }): Promise<GitImageDiffResult> => {
+      const win = windowFromEvent(event);
+      const git = gitRunnerFor(win);
+      if (!git) return {};
       // A deleted image still has a HEAD version to show.
-      gitUnavailable(event)
-        ? {}
-        : resolveImageDiff(await authorizeWindowPath(windowFromEvent(event), path, { allowMissing: true })),
+      const authorizedPath = await authorizeWorkspacePath(win, path, { allowMissing: true });
+      return resolveImageDiff(git, workspaceFsFor(win), authorizedPath);
+    },
   );
 }

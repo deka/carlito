@@ -38,6 +38,17 @@ export interface RemoteDisconnectedEvent {
   reason: string;
 }
 
+export interface RemoteListDirectoriesRequest {
+  host: string;
+  /** Absolute path, or `~` / `~/…`. */
+  path: string;
+}
+
+/** Folders in a directory of a host not opened yet, to complete the path being typed. */
+export type RemoteListDirectoriesResult =
+  | { ok: true; directories: string[] }
+  | { ok: false; error: string };
+
 export interface RemoteHostsResult {
   /** Host aliases from ~/.ssh/config (wildcard patterns left out). */
   hosts: string[];
