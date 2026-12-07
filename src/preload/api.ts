@@ -12,6 +12,7 @@ import { IPC } from '@shared/ipc';
 import type {
   RemoteDisconnectedEvent,
   RemoteHostsResult,
+  RemoteListDirectoriesResult,
   RemoteOpenResult,
 } from '@shared/remote-types';
 import type {
@@ -185,6 +186,14 @@ export const api = Object.freeze({
       ipcRenderer.invoke(IPC.remoteOpen, { host, path }) as Promise<RemoteOpenResult>,
     /** Host aliases from ~/.ssh/config. */
     remoteHosts: () => ipcRenderer.invoke(IPC.remoteHosts) as Promise<RemoteHostsResult>,
+    /**
+     * Folders in `path` on `host`, to complete a path before opening it. Connects
+     * on first use; the connection is kept for openRemote until remoteBrowseEnd.
+     */
+    remoteListDirectories: (host: string, path: string) =>
+      ipcRenderer.invoke(IPC.remoteListDirectories, { host, path }) as Promise<RemoteListDirectoriesResult>,
+    /** The folder picker closed: drops the connection remoteListDirectories opened. */
+    remoteBrowseEnd: () => ipcRenderer.invoke(IPC.remoteBrowseEnd) as Promise<void>,
     /** The SSH connection of this window's remote folder was lost. */
     onRemoteDisconnected: (cb: (event: RemoteDisconnectedEvent) => void) =>
       on<RemoteDisconnectedEvent>(IPC.remoteDisconnected, cb),

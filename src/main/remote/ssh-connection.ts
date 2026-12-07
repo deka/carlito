@@ -113,6 +113,17 @@ const probeScript = [
   'true',
 ].join('\n');
 
+const maxListedDirectories = 5000;
+
+/** `$1` is the folder; prints the names of its sub-folders, NUL-separated. */
+const listDirectoriesScript = [
+  'dir=$1',
+  'case $dir in "~") dir=$HOME ;; "~/"*) dir=$HOME/${dir#??} ;; esac',
+  'cd -- "$dir" 2>/dev/null || exit 0',
+  "find . -mindepth 1 -maxdepth 1 -xtype d -printf '%f\\0' 2>/dev/null",
+  'true',
+].join('\n');
+
 interface ProbeResult {
   os: string;
   path: string;
@@ -164,11 +175,22 @@ export class SshConnection {
     return ['-o', `ControlPath=${this.controlPath}`, '-o', 'ControlMaster=no', '-o', 'BatchMode=yes'];
   }
 
-  /** Opens the master connection and checks the host and folder. Throws a readable message. */
-  async connect(requestedPath: string): Promise<void> {
+  get isClosed(): boolean {
+    return this.closed;
+  }
+
+  /** Opens the master connection (once). Throws a readable message. */
+  async open(): Promise<void> {
+    if (this.closed) throw new Error(`Disconnected from ${this.host}.`);
+    if (this.controlDir) return;
     // Short and private: socket paths are limited to ~104 bytes on macOS.
     this.controlDir = await mkdtemp(join(tmpdir(), 'carlito-ssh-'));
     await this.startMaster();
+  }
+
+  /** Opens the master connection if needed, then checks the host and folder. Throws a readable message. */
+  async connect(requestedPath: string): Promise<void> {
+    await this.open();
     const probe = parseProbe(
       (await this.runScript(probeScript, [requestedPath], { timeoutMs: probeTimeoutMs, raw: true })).stdout.toString(
         'utf8',
@@ -379,6 +401,23 @@ export class SshConnection {
       });
       child.stdin.end(options.stdin ?? '');
     });
+  }
+
+  /**
+   * Names of the folders in `path` (absolute, `~` or `~/…`; links to folders
+   * included), for completing a path before a folder is opened. Empty when
+   * `path` is not a readable folder.
+   */
+  async listDirectories(path: string): Promise<string[]> {
+    const result = await this.runScript(listDirectoriesScript, [path], { timeoutMs: probeTimeoutMs, raw: true });
+    if (result.exitCode === 255) {
+      throw new Error(describeSshFailure(result.stderr, this.host, `Lost the connection to ${this.host}.`));
+    }
+    return result.stdout
+      .toString('utf8')
+      .split('\0')
+      .filter((name) => name && name !== '.' && name !== '..')
+      .slice(0, maxListedDirectories);
   }
 
   async close(): Promise<void> {

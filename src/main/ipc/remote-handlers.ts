@@ -1,4 +1,4 @@
-import { dialog, ipcMain, type BrowserWindow } from 'electron';
+import { dialog, ipcMain, type BrowserWindow, type WebContents } from 'electron';
 import { readdir, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join } from 'node:path';
@@ -8,9 +8,12 @@ import {
   isValidSshHost,
   sshHostProblem,
   type RemoteHostsResult,
+  type RemoteListDirectoriesRequest,
+  type RemoteListDirectoriesResult,
   type RemoteOpenRequest,
   type RemoteOpenResult,
 } from '@shared/remote-types';
+import { SshConnection } from '../remote/ssh-connection';
 import {
   abandonPendingRemote,
   ensureWorkspaceWatcher,
@@ -55,15 +58,89 @@ export function connectPendingRemote(win: BrowserWindow): Promise<WorkspaceFolde
   return connecting;
 }
 
-function validRequest(request: unknown): RemoteOpenRequest | undefined {
-  if (!request || typeof request !== 'object') return undefined;
-  const { host, path } = request as Partial<RemoteOpenRequest>;
-  if (typeof host !== 'string' || typeof path !== 'string') return undefined;
-  const trimmedHost = host.trim();
-  const trimmedPath = path.trim() || '~';
-  if (!isValidSshHost(trimmedHost) || trimmedPath.includes('\0')) return undefined;
-  if (!trimmedPath.startsWith('/') && trimmedPath !== '~' && !trimmedPath.startsWith('~/')) return undefined;
-  return { host: trimmedHost, path: trimmedPath };
+/** A host and folder path from the renderer, trimmed, or why they cannot be used. */
+function validRequest(request: unknown): { request: RemoteOpenRequest } | { error: string } {
+  const { host, path } = (request && typeof request === 'object' ? request : {}) as Partial<RemoteOpenRequest>;
+  const trimmedHost = typeof host === 'string' ? host.trim() : '';
+  const trimmedPath = (typeof path === 'string' ? path.trim() : '') || '~';
+  if (!trimmedHost) return { error: 'Enter a host from your SSH config, or user@host.' };
+  const hostProblem = sshHostProblem(trimmedHost);
+  if (hostProblem) return { error: hostProblem };
+  if (trimmedPath.includes('\0') || !(trimmedPath.startsWith('/') || trimmedPath === '~' || trimmedPath.startsWith('~/'))) {
+    return { error: `The folder must be an absolute path (/srv/app) or start with ~ (~/project), not ${trimmedPath}.` };
+  }
+  return { request: { host: trimmedHost, path: trimmedPath } };
+}
+
+/**
+ * Connections the folder picker opened to complete paths, keyed by
+ * `webContents.id`: one host at a time, handed over to the window when the
+ * folder is opened, closed when the picker or the window closes.
+ */
+const browseConnections = new Map<number, { connection: SshConnection; ready: Promise<void> }>();
+
+/** Connections whose cleanup listeners are registered already. */
+const watchedBrowseConnections = new WeakSet<SshConnection>();
+
+function endBrowse(id: number): void {
+  const browse = browseConnections.get(id);
+  if (!browse) return;
+  browseConnections.delete(id);
+  void browse.connection.close();
+}
+
+function keepBrowseConnection(sender: WebContents, connection: SshConnection, ready: Promise<void>): void {
+  const id = sender.id;
+  if (browseConnections.get(id)?.connection !== connection) endBrowse(id);
+  browseConnections.set(id, { connection, ready });
+  if (watchedBrowseConnections.has(connection)) return;
+  watchedBrowseConnections.add(connection);
+  // A failed or dropped connection is not reused: the next request starts over.
+  void ready.then(
+    () => undefined,
+    () => {
+      if (browseConnections.get(id)?.connection === connection) browseConnections.delete(id);
+    },
+  );
+  connection.onClose(() => {
+    if (browseConnections.get(id)?.connection === connection) browseConnections.delete(id);
+  });
+  sender.once('destroyed', () => {
+    if (browseConnections.get(id)?.connection === connection) endBrowse(id);
+  });
+}
+
+/** The picker's connection to `host` (opening it if needed). Throws a readable message. */
+async function browseConnection(sender: WebContents, host: string): Promise<SshConnection> {
+  const existing = browseConnections.get(sender.id);
+  if (existing && existing.connection.host === host && !existing.connection.isClosed) {
+    await existing.ready;
+    return existing.connection;
+  }
+  const connection = new SshConnection(host);
+  const ready = connection.open().catch(async (error: unknown) => {
+    await connection.close();
+    throw error;
+  });
+  keepBrowseConnection(sender, connection, ready);
+  await ready;
+  return connection;
+}
+
+/** Takes the picker's connection to `host` for opening a folder, if it is up. */
+async function takeBrowseConnection(id: number, host: string): Promise<SshConnection | undefined> {
+  const browse = browseConnections.get(id);
+  if (!browse) return undefined;
+  browseConnections.delete(id);
+  if (browse.connection.host !== host) {
+    void browse.connection.close();
+    return undefined;
+  }
+  const up = await browse.ready.then(
+    () => true,
+    () => false,
+  );
+  return up && !browse.connection.isClosed ? browse.connection : undefined;
 }
 
 const maxIncludeDepth = 5;
@@ -108,20 +185,34 @@ export function registerRemoteHandlers(): void {
   ipcMain.handle(IPC.remoteOpen, async (event, request: RemoteOpenRequest): Promise<RemoteOpenResult> => {
     const win = windowFromEvent(event);
     const valid = validRequest(request);
-    if (!valid) {
-      const host = typeof request?.host === 'string' ? request.host.trim() : '';
-      const hostProblem = host ? sshHostProblem(host) : undefined;
-      return {
-        ok: false,
-        error: hostProblem ?? 'Enter a host from your SSH config (or user@host) and an absolute path or ~.',
-      };
-    }
+    if ('error' in valid) return { ok: false, error: valid.error };
+    const browse = await takeBrowseConnection(event.sender.id, valid.request.host);
     try {
-      return { ok: true, folder: await openRemoteWindowWorkspace(win, valid) };
+      return { ok: true, folder: await openRemoteWindowWorkspace(win, valid.request, browse) };
     } catch (error) {
+      // The folder was wrong, not the connection: keep it for completing another path.
+      if (browse && !browse.isClosed && !event.sender.isDestroyed()) {
+        keepBrowseConnection(event.sender, browse, Promise.resolve());
+      }
       return { ok: false, error: errorMessage(error) };
     }
   });
+
+  ipcMain.handle(
+    IPC.remoteListDirectories,
+    async (event, request: RemoteListDirectoriesRequest): Promise<RemoteListDirectoriesResult> => {
+      const valid = validRequest(request);
+      if ('error' in valid) return { ok: false, error: valid.error };
+      try {
+        const connection = await browseConnection(event.sender, valid.request.host);
+        return { ok: true, directories: await connection.listDirectories(valid.request.path) };
+      } catch (error) {
+        return { ok: false, error: errorMessage(error) };
+      }
+    },
+  );
+
+  ipcMain.handle(IPC.remoteBrowseEnd, (event) => endBrowse(event.sender.id));
 
   ipcMain.handle(IPC.remoteHosts, async (): Promise<RemoteHostsResult> => {
     const hosts = new Set<string>();

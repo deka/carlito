@@ -159,16 +159,19 @@ export function openWindowWorkspace(win: BrowserWindow, rootPath: string): Works
 /**
  * Connects to `request.host` and switches `win` to the folder there. The
  * current workspace stays open if the connection fails (the error is thrown).
+ * `existing` is a connection to that host opened already (by the folder
+ * picker): it is used instead of a new one, and left open on failure.
  */
 export async function openRemoteWindowWorkspace(
   win: BrowserWindow,
   request: RemoteOpenRequest,
+  existing?: SshConnection,
 ): Promise<WorkspaceFolderResult> {
-  const connection = new SshConnection(request.host);
+  const connection = existing ?? new SshConnection(request.host);
   try {
     await connection.connect(request.path);
   } catch (error) {
-    await connection.close();
+    if (!existing) await connection.close();
     throw error;
   }
   if (win.isDestroyed()) {
