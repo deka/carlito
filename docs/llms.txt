@@ -11,13 +11,14 @@ Main features:
 - Offline, private dictation: speech recognition runs locally (for example sherpa-onnx with the Parakeet model); nothing you say leaves your computer.
 - See the real thing: previews for Markdown, web pages, PDFs and images, plus a rich Markdown editor.
 - See what changed: every change is marked; save a version and share it from the window.
+- Remote folders over SSH: open a folder on another Linux machine with your own SSH config (`carlito ssh://host/path`); files, file tree and terminal work there.
 - Built-in terminal, quick open, search and replace across the folder, one window per project, automatic updates (.deb).
 
 Install: download the .deb from the latest GitHub release and run `sudo apt install ./carlito_<version>_amd64.deb`, then launch `carlito` or `carlito <folder>`. On macOS, open the .dmg for your Mac (arm64 for Apple Silicon, x64 for Intel) and drag Carlito to Applications; it is not signed by Apple yet, so allow it once in System Settings › Privacy & Security. To connect an agent, open settings (Ctrl+,) and set "Agent command (ACP)", for example `claude-agent-acp`, `codex-acp` or `opencode acp`.
 
 ## Docs
 
-- [Guide](https://deka.github.io/carlito/guide.html): install, connect your AI agent, comment, offline dictation setup, keyboard shortcuts
+- [Guide](https://deka.github.io/carlito/guide.html): install, connect your AI agent, comment, remote folders (SSH), offline dictation setup, keyboard shortcuts
 - [Home page](https://deka.github.io/carlito/): overview and features
 
 ## Project

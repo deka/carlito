@@ -11,6 +11,8 @@ import { registerLspHandlers } from './ipc/lsp-handlers';
 import { registerAgentHandlers } from './ipc/agent-handlers';
 import { installMediaPermissionHandler, registerSpeechHandlers } from './ipc/speech-handlers';
 import { registerRecentWorkspaceHandlers } from './ipc/recent-workspace-handlers';
+import { registerRemoteHandlers } from './ipc/remote-handlers';
+import { closeAllRemoteWorkspaces } from './ipc/workspace-state';
 import { registerTerminalHandlers } from './ipc/terminal-handlers';
 import { registerWindowHandlers } from './ipc/window-handlers';
 import { registerUpdateHandlers } from './update/update-service';
@@ -42,6 +44,7 @@ if (!gotSingleInstanceLock) {
   registerGitHandlers();
   registerLspHandlers();
   registerRecentWorkspaceHandlers();
+  registerRemoteHandlers();
   registerSpeechHandlers();
   registerTerminalHandlers();
   registerWindowHandlers();
@@ -67,6 +70,9 @@ if (!gotSingleInstanceLock) {
       }
     });
   });
+
+  // SSH master connections are child processes: end them with the app.
+  app.on('will-quit', closeAllRemoteWorkspaces);
 
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit();

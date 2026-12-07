@@ -14,6 +14,7 @@ import {
 import { useSearchStore } from '../../store/useSearchStore';
 import { useWorkbenchUiStore } from '../../store/useWorkbenchUiStore';
 import { openTerminal } from '../../terminal/terminalTabs';
+import { prepareMachineSwitch, showOpenedFolder } from '../../utils/recentWorkspaces';
 import { registerCommand } from '../registry';
 
 /** Like VS Code: a single-line selection in the focused editor seeds the search query. */
@@ -42,8 +43,18 @@ export function registerWorkbenchCommands(): void {
     title: 'Open Folder',
     keybinding: 'Ctrl+K',
     run: async () => {
+      // Leaving a remote folder: its tabs are files on the other machine.
+      if (!(await prepareMachineSwitch(undefined))) return;
       const folder = await window.api.workspace.openFolderDialog();
-      if (folder) useEditorStore.getState().setWorkspace(folder);
+      if (folder) await showOpenedFolder(folder);
+    },
+  });
+  registerCommand({
+    id: 'workspace.openRemoteFolder',
+    title: 'Open Remote Folder (SSH)…',
+    run: async () => {
+      const { showRemoteFolderPicker } = await import('../../quickopen/remoteFolderPicker');
+      await showRemoteFolderPicker();
     },
   });
   registerCommand({

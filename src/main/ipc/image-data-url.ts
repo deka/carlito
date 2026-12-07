@@ -1,5 +1,5 @@
-import { open } from 'node:fs/promises';
 import { imageMimeTypeForPath } from '@shared/image-types';
+import type { WorkspaceFs } from '../remote/workspace-fs';
 
 const maxImageFileSize = 10 * 1024 * 1024;
 const tooLargeMessage = 'Image exceeds the 10 MiB size limit';
@@ -10,20 +10,18 @@ function mimeTypeFor(path: string): string {
   return mimeType;
 }
 
-/** The image file at `path` as a data URL, for previews. */
-export async function readImageDataUrl(path: string): Promise<string> {
+/** The image file at `path` on `fs` as a data URL, for previews. */
+export async function readImageDataUrl(fs: WorkspaceFs, path: string): Promise<string> {
   const mimeType = mimeTypeFor(path);
-  const file = await open(path, 'r');
+  let content: Buffer;
   try {
-    const fileStats = await file.stat();
-    if (!fileStats.isFile()) throw new Error('Image path is not a file');
-    if (fileStats.size > maxImageFileSize) throw new Error(tooLargeMessage);
-    const content = await file.readFile();
-    if (content.byteLength > maxImageFileSize) throw new Error(tooLargeMessage);
-    return `data:${mimeType};base64,${content.toString('base64')}`;
-  } finally {
-    await file.close();
+    content = await fs.readFile(path, maxImageFileSize);
+  } catch (error) {
+    if (error instanceof Error && error.message === 'The file is too large.') throw new Error(tooLargeMessage);
+    throw error;
   }
+  if (content.byteLength > maxImageFileSize) throw new Error(tooLargeMessage);
+  return `data:${mimeType};base64,${content.toString('base64')}`;
 }
 
 /** Image bytes read elsewhere (e.g. from git) as a data URL typed from `path`. */

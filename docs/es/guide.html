@@ -51,6 +51,7 @@
 <a href="#agent">Conecta tu agente</a>
 <a href="#comment">Comentar</a>
 <a href="#dictation">Dictado</a>
+<a href="#remote">Carpetas remotas (SSH)</a>
 <a href="#shortcuts">Atajos de teclado</a>
 </aside>
 <main class="prose">
@@ -68,7 +69,8 @@
 <p>Para abrir Carlito desde un terminal, ejecuta <strong>Shell Command: Install 'carlito' Command in PATH</strong> desde la paleta de comandos (<kbd>Cmd</kbd>+<kbd>Mayús</kbd>+<kbd>P</kbd>). Las nuevas versiones se anuncian en la aplicación; descárgalas desde la página de releases. En un Mac, los atajos que esta guía escribe con <kbd>Ctrl</kbd> también funcionan con <kbd>Cmd</kbd>.</p>
 <h3>Ábrelo</h3><p>Desde el menú de aplicaciones, o desde un terminal:</p>
 <pre><code>carlito                # abrir la carpeta actual
-carlito ~/mi-proyecto  # abrir una carpeta</code></pre>
+carlito ~/mi-proyecto  # abrir una carpeta
+carlito ssh://miservidor/~/proyecto  # abrir una carpeta en otra máquina</code></pre>
 <p>Volver a ejecutar <code>carlito</code> abre otra ventana; cada ventana tiene su propia carpeta.</p>
 
 <h2 id="agent">Conecta tu agente</h2>
@@ -109,6 +111,16 @@ ln -sfn "$PWD/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8" parakeet-v3</code></pr
 <p>Aparece un botón de micrófono en la burbuja de comentario. Haz clic y habla: el texto aparece en el comentario mientras hablas. Pulsa <kbd>Enter</kbd> o haz clic en Enviar para mandarlo enseguida, o vuelve a hacer clic en el micrófono para releerlo antes. <kbd>Esc</kbd> descarta la grabación.</p>
 <p>Para ahorrarte el clic, ajusta <b>Start dictation</b> en la configuración: la escucha empieza en cuanto se abre un comentario con <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>C</kbd>, o con cada comentario nuevo.</p>
 <div class="note">Cualquier otro programa de reconocimiento de voz también sirve: Carlito le pasa un archivo WAV (en <code>{file}</code> dentro del comando, o al final) y toma el texto que imprime.</div>
+
+<h2 id="remote">Carpetas remotas (SSH)</h2>
+<p>Trabaja en una carpeta que está en otra máquina como si estuviera en la tuya. Carlito usa tu propia configuración SSH: los hosts, claves y opciones de <code>~/.ssh/config</code>. No se instala nada en la otra máquina.</p>
+<ol><li>Abre el menú del espacio de trabajo (abajo en la barra izquierda) y elige <strong>Open Remote Folder (SSH)…</strong>, o ejecútalo desde la paleta de comandos.</li>
+<li>Elige un host de tu configuración SSH, o escribe <code>usuario@host</code>.</li>
+<li>Escribe la carpeta: una ruta absoluta, o <code>~</code> para tu carpeta personal.</li></ol>
+<p>Desde una terminal: <code>carlito ssh://miservidor/~/proyecto</code>. Las carpetas remotas también aparecen en tus carpetas recientes.</p>
+<p>La barra de estado muestra <strong>SSH: miservidor</strong>. Si la conexión se cae, lo indica; haz clic para reconectar.</p>
+<div class="note">Carlito no puede escribir una contraseña por ti: conéctate una primera vez con <code>ssh miservidor</code> desde una terminal y mantén tu clave cargada en tu agente SSH. La otra máquina debe usar Linux.</div>
+<p>Los archivos, el árbol de archivos y la terminal funcionan en la otra máquina. Aún no disponibles en carpetas remotas: el control de versiones, la búsqueda en archivos, la inteligencia del lenguaje, el agente y la reproducción de audio o vídeo. Si <code>inotifywait</code> (paquete <code>inotify-tools</code>) está instalado allí, los cambios hechos fuera de Carlito aparecen al instante.</p>
 
 <h2 id="shortcuts">Atajos de teclado</h2>
 <p>En un terminal, las teclas van al shell (<kbd>Ctrl</kbd>+<kbd>C</kbd>, <kbd>Ctrl</kbd>+<kbd>W</kbd>, <kbd>Ctrl</kbd>+<kbd>P</kbd>…); solo los atajos <kbd>Ctrl</kbd>+<kbd>Shift</kbd> y <kbd>Ctrl</kbd>+<kbd>Alt</kbd> llegan a Carlito. Para copiar y pegar ahí, usa <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd>, o el clic derecho.</p>

@@ -5,6 +5,7 @@ import { AgentStatusIndicator } from './AgentStatusIndicator';
 import { DevcontainerIndicator } from './DevcontainerIndicator';
 import { GitBranchIndicator } from './GitBranchIndicator';
 import { LspStatusIndicator } from './LspStatusIndicator';
+import { RemoteIndicator } from './RemoteIndicator';
 import { UpdateIndicator } from './UpdateIndicator';
 
 export function StatusBar() {
@@ -35,6 +36,7 @@ export function StatusBar() {
           {counts.warnings}
         </span>
       </button>
+      <RemoteIndicator />
       <DevcontainerIndicator />
       <GitBranchIndicator />
       <span className="status-spacer" />

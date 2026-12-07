@@ -53,7 +53,7 @@ You don't need to be a developer. You need to know what you want.
 </tr>
 <tr>
 <td valign="top"><b>Language intelligence</b><br>Completion, errors, go to definition and rename, out of the box for TypeScript, JavaScript and JSON.</td>
-<td valign="top"><b>Dev containers</b><br>Folders with a dev container can be reopened inside it.</td>
+<td valign="top"><b>Remote folders and dev containers</b><br>Open a folder on another machine over SSH, or reopen a folder inside its dev container.</td>
 </tr>
 </table>
 
@@ -102,6 +102,7 @@ Start Carlito from the applications menu, or from a terminal:
 ```sh
 carlito            # open the current directory
 carlito ~/project  # open a folder
+carlito ssh://myserver/~/project  # open a folder on another machine (SSH)
 ```
 
 Running `carlito` again opens another window in the same app; each window has its own folder.
@@ -115,7 +116,7 @@ Then:
 
 ## Learn more
 
-The [Carlito guide](https://deka.github.io/carlito/guide.html) covers connecting your agent, commenting, setting up dictation and every keyboard shortcut.
+The [Carlito guide](https://deka.github.io/carlito/guide.html) covers connecting your agent, commenting, remote folders over SSH, setting up dictation and every keyboard shortcut.
 
 ## Like it? Star it
 

@@ -51,6 +51,7 @@
 <a href="#agent">Connecter votre agent</a>
 <a href="#comment">Commenter</a>
 <a href="#dictation">Dictée</a>
+<a href="#remote">Dossiers distants (SSH)</a>
 <a href="#shortcuts">Raccourcis clavier</a>
 </aside>
 <main class="prose">
@@ -68,7 +69,8 @@
 <p>Pour lancer Carlito depuis un terminal, exécutez <strong>Shell Command: Install 'carlito' Command in PATH</strong> depuis la palette de commandes (<kbd>Cmd</kbd>+<kbd>Maj</kbd>+<kbd>P</kbd>). Les nouvelles versions sont annoncées dans l'application ; téléchargez-les depuis la page des releases. Sur Mac, les raccourcis écrits avec <kbd>Ctrl</kbd> dans ce guide fonctionnent aussi avec <kbd>Cmd</kbd>.</p>
 <h3>Le lancer</h3><p>Depuis le menu des applications, ou depuis un terminal :</p>
 <pre><code>carlito                # ouvrir le dossier courant
-carlito ~/mon-projet   # ouvrir un dossier</code></pre>
+carlito ~/mon-projet   # ouvrir un dossier
+carlito ssh://monserveur/~/projet  # ouvrir un dossier sur une autre machine</code></pre>
 <p>Relancer <code>carlito</code> ouvre une autre fenêtre ; chaque fenêtre a son propre dossier.</p>
 
 <h2 id="agent">Connecter votre agent</h2>
@@ -109,6 +111,16 @@ ln -sfn "$PWD/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8" parakeet-v3</code></pr
 <p>Un bouton micro apparaît dans la bulle de commentaire. Cliquez dessus et parlez : le texte s'affiche dans le commentaire au fil de vos paroles. Appuyez sur <kbd>Entrée</kbd> ou cliquez sur Envoyer pour l'envoyer tout de suite, ou recliquez sur le micro pour le relire d'abord. <kbd>Échap</kbd> abandonne l'enregistrement.</p>
 <p>Pour éviter le clic, réglez <b>Start dictation</b> dans les réglages : l'écoute démarre alors dès qu'un commentaire s'ouvre avec <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>C</kbd>, ou pour chaque nouveau commentaire.</p>
 <div class="note">N'importe quel autre programme de reconnaissance vocale fonctionne aussi : Carlito lui passe un fichier WAV (à la place de <code>{file}</code> dans la commande, ou à la fin) et récupère le texte qu'il affiche.</div>
+
+<h2 id="remote">Dossiers distants (SSH)</h2>
+<p>Travaillez sur un dossier situé sur une autre machine, comme s'il était sur la vôtre. Carlito utilise votre propre configuration SSH : les hôtes, clés et options de <code>~/.ssh/config</code>. Rien n'est installé sur l'autre machine.</p>
+<ol><li>Ouvrez le menu de l'espace de travail (en bas de la barre de gauche) et choisissez <strong>Open Remote Folder (SSH)…</strong>, ou lancez-le depuis la palette de commandes.</li>
+<li>Choisissez un hôte de votre configuration SSH, ou tapez <code>utilisateur@hôte</code>.</li>
+<li>Tapez le dossier : un chemin absolu, ou <code>~</code> pour votre dossier personnel.</li></ol>
+<p>Depuis un terminal : <code>carlito ssh://monserveur/~/projet</code>. Les dossiers distants apparaissent aussi dans vos dossiers récents.</p>
+<p>La barre d'état affiche <strong>SSH: monserveur</strong>. Si la connexion tombe, elle l'indique ; cliquez dessus pour vous reconnecter.</p>
+<div class="note">Carlito ne peut pas taper de mot de passe à votre place : connectez-vous une première fois avec <code>ssh monserveur</code> depuis un terminal, et gardez votre clé chargée dans votre agent SSH. L'autre machine doit être sous Linux.</div>
+<p>Les fichiers, l'arborescence et le terminal fonctionnent sur l'autre machine. Pas encore disponibles sur un dossier distant : le contrôle de version, la recherche dans les fichiers, l'intelligence du langage, l'agent et la lecture audio ou vidéo. Si <code>inotifywait</code> (paquet <code>inotify-tools</code>) y est installé, les modifications faites hors de Carlito apparaissent tout de suite.</p>
 
 <h2 id="shortcuts">Raccourcis clavier</h2>
 <p>Dans un terminal, les touches vont au shell (<kbd>Ctrl</kbd>+<kbd>C</kbd>, <kbd>Ctrl</kbd>+<kbd>W</kbd>, <kbd>Ctrl</kbd>+<kbd>P</kbd>…) ; seuls les raccourcis <kbd>Ctrl</kbd>+<kbd>Shift</kbd> et <kbd>Ctrl</kbd>+<kbd>Alt</kbd> arrivent à Carlito. Pour copier-coller, utilisez <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd>, ou le clic droit.</p>

@@ -46,6 +46,10 @@ export const IPC = {
   workspaceRecentRemove: 'workspace:recentRemove',
   workspaceRecentClear: 'workspace:recentClear',
   workspaceRecentChanged: 'workspace:recentChanged',
+  remoteOpen: 'remote:open',
+  remoteHosts: 'remote:hosts',
+  /** Main → renderer: the SSH connection of the window's remote workspace dropped. */
+  remoteDisconnected: 'remote:disconnected',
   windowZoomIn: 'window:zoomIn',
   windowZoomOut: 'window:zoomOut',
   windowZoomReset: 'window:zoomReset',

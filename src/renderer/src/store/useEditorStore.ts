@@ -3,6 +3,7 @@ import { languageIdFromPath, type LanguageId } from '@shared/language-registry';
 import { titleFromPath } from '../commands/builtin/pathUtils';
 import { isTerminalUri } from '../terminal/terminalUri';
 import { fileUriFromPath } from '../utils/uriUtils';
+import type { RemoteWorkspaceInfo } from '@shared/remote-types';
 
 export interface EditorTab {
   id: string;
@@ -33,6 +34,8 @@ interface WorkspaceState {
   rootUri: string;
   rootPath: string;
   name: string;
+  /** Set when the folder is on an SSH host (`rootPath` is then a path there). */
+  remote?: RemoteWorkspaceInfo;
 }
 
 interface EditorState {

@@ -59,6 +59,8 @@ export function MarkdownPreview({ groupId, onShowSource }: Props) {
     const activeTabId = state.groups.find((group) => group.id === groupId)?.activeTabId;
     return state.tabs.find((candidate) => candidate.id === activeTabId);
   });
+  // `carlo-file:` URLs are served from this machine's disk, not from an SSH host.
+  const isRemote = useEditorStore((state) => Boolean(state.workspace?.remote));
   const sourceUri = tab
     ? isMarkdownPreviewUri(tab.uri)
       ? sourceUriFromMarkdownPreviewUri(tab.uri)
@@ -138,14 +140,14 @@ export function MarkdownPreview({ groupId, onShowSource }: Props) {
   const html = useMemo(
     () =>
       renderMarkdown(content, {
-        resolveUrl: (url) => resolveMarkdownUrl(tab?.path ?? '', url),
+        resolveUrl: (url) => (isRemote ? undefined : resolveMarkdownUrl(tab?.path ?? '', url)),
         resolveImageUrl: (url) => {
           const dataUrl = imageDataUrls[url];
           if (dataUrl) return dataUrl;
           return undefined;
         },
       }),
-    [content, imageDataUrls, tab?.path],
+    [content, imageDataUrls, isRemote, tab?.path],
   );
 
   if (!sourceUri || !tab)
