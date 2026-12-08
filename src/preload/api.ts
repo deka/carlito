@@ -24,12 +24,14 @@ import type {
   FileRenameRequest,
   FileTreeNode,
   GitBaselineResult,
+  GitDiffRequest,
   GitImageDiffResult,
   GitActionResult,
   GitCommitRequest,
   GitPathsRequest,
   GitPullResult,
   GitStatusResult,
+  GitTextDiffResult,
   GitBranchResult,
   OpenFileResult,
   ReadFileDataUrlResult,
@@ -139,8 +141,10 @@ export const api = Object.freeze({
   git: {
     baseline: (path: string) =>
       ipcRenderer.invoke(IPC.gitBaseline, { path }) as Promise<GitBaselineResult>,
-    imageDiff: (path: string) =>
-      ipcRenderer.invoke(IPC.gitImageDiff, { path }) as Promise<GitImageDiffResult>,
+    textDiff: (path: string, staged: boolean) =>
+      ipcRenderer.invoke(IPC.gitTextDiff, { path, staged } satisfies GitDiffRequest) as Promise<GitTextDiffResult>,
+    imageDiff: (path: string, staged: boolean) =>
+      ipcRenderer.invoke(IPC.gitImageDiff, { path, staged } satisfies GitDiffRequest) as Promise<GitImageDiffResult>,
     status: (rootPath: string) =>
       ipcRenderer.invoke(IPC.gitStatus, { rootPath }) as Promise<GitStatusResult>,
     branch: (rootPath: string) =>

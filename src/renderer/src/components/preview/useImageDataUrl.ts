@@ -20,9 +20,13 @@ function ipcErrorMessage(reason: unknown): string {
 /**
  * Image data for `path` read by `load` (a stable, module-level function),
  * reloaded when the workspace reports a change to that file or one it cannot
- * attribute to a single file.
+ * attribute to a single file, and whenever `reloadKey` changes.
  */
-export function useImageData<T>(path: string | undefined, load: (path: string) => Promise<T>): Loaded<T> {
+export function useImageData<T>(
+  path: string | undefined,
+  load: (path: string) => Promise<T>,
+  reloadKey?: unknown,
+): Loaded<T> {
   const [loaded, setLoaded] = useState<Loaded<T>>({});
   const [revision, setRevision] = useState(0);
 
@@ -47,7 +51,7 @@ export function useImageData<T>(path: string | undefined, load: (path: string) =
     return () => {
       cancelled = true;
     };
-  }, [path, revision, load]);
+  }, [path, revision, load, reloadKey]);
 
   return loaded;
 }

@@ -26,6 +26,7 @@ export const IPC = {
   fileRevealInFolder: 'file:revealInFolder',
   fileOpenDefault: 'file:openDefault',
   gitBaseline: 'git:baseline',
+  gitTextDiff: 'git:textDiff',
   gitImageDiff: 'git:imageDiff',
   gitStatus: 'git:status',
   gitBranch: 'git:branch',

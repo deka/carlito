@@ -1,13 +1,11 @@
 import { useEffect } from 'react';
+import { isGitMetadataPath, notifyGitStateChanged } from '../git/gitState';
 import { useEditorStore } from '../store/useEditorStore';
-
-function isGitMetadataPath(path: string): boolean {
-  return path.split(/[\\/]/).includes('.git');
-}
 
 export function useWorkspaceExternalChanges(): void {
   useEffect(() => {
     const unsubscribe = window.api.workspace.onChanged(({ path }) => {
+      if (!path || isGitMetadataPath(path)) notifyGitStateChanged();
       void (async () => {
         const [{ refreshVisibleGitGutters, refreshVisibleGitGuttersForPath }, gitGutter, models] =
           await Promise.all([

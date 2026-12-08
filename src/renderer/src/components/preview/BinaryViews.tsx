@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { isBinaryImagePath } from '@shared/image-types';
 import { titleFromPath } from '../../commands/builtin/pathUtils';
-import { pathFromGitDiffUri } from '../../git/diffTabs';
+import { gitDiffLabels, parseGitDiffUri } from '../../git/diffTabs';
+import { useGitStateVersion } from '../../git/gitState';
 import { useEditorStore } from '../../store/useEditorStore';
 import { ImageViewer } from './ImageViewer';
 import { dataUrlByteSize, useImageData } from './useImageDataUrl';
@@ -62,10 +63,14 @@ export function BinaryFileView({ groupId }: Props) {
   );
 }
 
-const loadImageDiff = (path: string) => window.api.git.imageDiff(path);
+const loadUnstagedImageDiff = (path: string) => window.api.git.imageDiff(path, false);
+const loadStagedImageDiff = (path: string) => window.api.git.imageDiff(path, true);
 
-function ImageDiff({ path }: { path: string }) {
-  const { value, error } = useImageData(path, loadImageDiff);
+/** Staged: HEAD → index. Otherwise: index → work tree, as in VS Code. */
+function ImageDiff({ path, staged }: { path: string; staged: boolean }) {
+  const gitVersion = useGitStateVersion();
+  const { value, error } = useImageData(path, staged ? loadStagedImageDiff : loadUnstagedImageDiff, gitVersion);
+  const labels = gitDiffLabels(staged);
   const loaded = value !== undefined;
   const side = (dataUrl: string | undefined, title: string, missingMessage: string) => (
     <ImageViewer
@@ -81,8 +86,8 @@ function ImageDiff({ path }: { path: string }) {
   );
   return (
     <div className="binary-diff-images">
-      {side(value?.original, 'HEAD', 'Not in HEAD: this image is new.')}
-      {side(value?.modified, 'Working tree', 'This image was deleted.')}
+      {side(value?.original, labels.original, `Not in ${labels.original}: this image is new.`)}
+      {side(value?.modified, labels.modified, 'This image was deleted.')}
     </div>
   );
 }
@@ -92,21 +97,21 @@ function ImageDiff({ path }: { path: string }) {
  * other binary file as a notice offering the OS default app.
  */
 export function BinaryDiffView({ groupId }: Props) {
-  const path = useEditorStore((state) => {
+  const uri = useEditorStore((state) => {
     const activeTabId = state.groups.find((group) => group.id === groupId)?.activeTabId;
-    const uri = state.tabs.find((candidate) => candidate.id === activeTabId)?.uri;
-    return uri ? pathFromGitDiffUri(uri) : undefined;
+    return state.tabs.find((candidate) => candidate.id === activeTabId)?.uri;
   });
-  if (!path) return <div className="editor-stack" />;
+  if (!uri) return <div className="editor-stack" />;
+  const { path, staged } = parseGitDiffUri(uri);
 
   const image = isBinaryImagePath(path);
   return (
     <div className="editor-stack git-diff-stack">
       <div className="git-diff-title">
-        {`${titleFromPath(path)} changes`}
+        {`${titleFromPath(path)} (${gitDiffLabels(staged).modified})`}
         {image ? <OpenWithDefaultAppButton path={path} /> : null}
       </div>
-      {image ? <ImageDiff path={path} /> : <BinaryChangeNotice path={path} />}
+      {image ? <ImageDiff path={path} staged={staged} /> : <BinaryChangeNotice path={path} />}
     </div>
   );
 }
