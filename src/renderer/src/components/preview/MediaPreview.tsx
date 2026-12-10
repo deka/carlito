@@ -1,23 +1,11 @@
 import { isAudioPath } from '@shared/media-types';
 import { useEffect, useState } from 'react';
+import { useFileRevision } from '../../hooks/useFileRevision';
 import { pathToLocalResourceUrl } from '../../markdown/markdownPathUtils';
 import { useEditorStore } from '../../store/useEditorStore';
 
 interface Props {
   groupId: string;
-}
-
-/** Bumps when the file at `path` changes on disk, so the player reloads it. */
-function useFileRevision(path: string | undefined): number {
-  const [revision, setRevision] = useState(0);
-  useEffect(() => {
-    if (!path) return;
-    return window.api.workspace.onChanged((event) => {
-      // Only the file itself: a reload restarts playback.
-      if (event.path === path) setRevision((value) => value + 1);
-    });
-  }, [path]);
-  return revision;
 }
 
 /**
@@ -31,6 +19,7 @@ export function MediaPreview({ groupId }: Props) {
     return state.tabs.find((candidate) => candidate.id === activeTabId)?.path;
   });
   const remoteHost = useEditorStore((state) => state.workspace?.remote?.host);
+  // Only the file itself: a reload restarts playback.
   const revision = useFileRevision(path);
   const [error, setError] = useState(false);
 

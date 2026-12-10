@@ -279,8 +279,9 @@ function decoration(line: number, kind: 'added' | 'modified' | 'deleted'): monac
 
 async function baselineFor(tab: EditorTab): Promise<string | null> {
   if (baselineCache.has(tab.path)) return baselineCache.get(tab.path) ?? null;
-  const result = await window.api.git.baseline(tab.path);
-  const baseline = result.isGitRepo ? (result.content ?? '') : null;
+  // The gutter shows what is not staged yet: the left side of the Changes diff.
+  const result = await window.api.git.textDiff(tab.path, false);
+  const baseline = result.isGitRepo ? result.original : null;
   baselineCache.set(tab.path, baseline);
   return baseline;
 }

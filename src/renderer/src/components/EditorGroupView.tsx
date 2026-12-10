@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { isBinaryPreviewPath } from '@shared/image-types';
 import { groupContentKind, isSearchablePreview } from '../editor/groupContent';
-import { pathFromGitDiffUri } from '../git/diffTabs';
+import { parseGitDiffUri } from '../git/diffTabs';
 import { useIsInlinePreviewed } from '../preview/inlinePreviewStore';
 import { usePreviewFindStore } from '../preview/previewFindStore';
 import { isActiveGroup, useActiveTabInGroup, useEditorStore } from '../store/useEditorStore';
@@ -58,7 +58,7 @@ export function EditorGroupView({ groupId, warmEditor }: Props) {
     switch (kind) {
       case 'diff':
         // Images, PDFs and media are never decoded as text: no Monaco diff for them.
-        return tab && isBinaryPreviewPath(pathFromGitDiffUri(tab.uri)) ? (
+        return tab && isBinaryPreviewPath(parseGitDiffUri(tab.uri).path) ? (
           <BinaryDiffView groupId={groupId} />
         ) : (
           <GitDiffEditor groupId={groupId} />

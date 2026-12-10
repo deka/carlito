@@ -25,10 +25,6 @@ export function parseGitDiffUri(uri: string): { path: string; staged: boolean } 
   return { path: decodeURIComponent(staged ? rest.slice(stagedMarker.length) : rest), staged };
 }
 
-export function pathFromGitDiffUri(uri: string): string {
-  return parseGitDiffUri(uri).path;
-}
-
 /** Names of a diff's two sides, as in VS Code's tab titles. */
 export function gitDiffLabels(staged: boolean): { original: string; modified: string } {
   return staged ? { original: 'HEAD', modified: 'Index' } : { original: 'Index', modified: 'Working Tree' };

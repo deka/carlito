@@ -3,7 +3,6 @@ import { basename, dirname, isAbsolute, join, normalize, relative, sep } from 'n
 import { IPC } from '@shared/ipc';
 import type {
   GitActionResult,
-  GitBaselineResult,
   GitBranchResult,
   GitCommitRequest,
   GitDiffRequest,
@@ -236,22 +235,6 @@ export function registerGitHandlers(): void {
       const gitRoot = await gitRootFor(git, win, request.rootPath);
       if (!gitRoot) return { ok: false, output: 'This folder is not a git repository.' };
       return gitCommit(git, gitRoot, message);
-    },
-  );
-
-  ipcMain.handle(
-    IPC.gitBaseline,
-    async (event, { path }: { path: string }): Promise<GitBaselineResult> => {
-      const win = windowFromEvent(event);
-      const git = gitRunnerFor(win);
-      if (!git) return { isGitRepo: false };
-      const authorizedPath = await authorizeWorkspacePath(win, path);
-      try {
-        const content = await indexVersion(git, await repoFileOf(git, authorizedPath));
-        return { isGitRepo: true, content: content?.toString('utf8') ?? '' };
-      } catch {
-        return { isGitRepo: false };
-      }
     },
   );
 

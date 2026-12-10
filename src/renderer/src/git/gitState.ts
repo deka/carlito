@@ -21,12 +21,15 @@ export function notifyGitStateChanged(): void {
   }, 150);
 }
 
-function subscribe(listener: () => void): () => void {
+/** Calls `listener` after each settled git state change; returns the unsubscribe function. */
+export function onGitStateChanged(listener: () => void): () => void {
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  return () => {
+    listeners.delete(listener);
+  };
 }
 
 /** A number that changes after each settled git state change: a dependency for views showing git versions. */
 export function useGitStateVersion(): number {
-  return useSyncExternalStore(subscribe, () => version);
+  return useSyncExternalStore(onGitStateChanged, () => version);
 }

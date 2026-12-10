@@ -6,6 +6,7 @@ import { registerDiffEditor } from './editorRegistry';
 import { getModel } from './models';
 import { gitDiffLabels, parseGitDiffUri } from '../git/diffTabs';
 import { useGitStateVersion } from '../git/gitState';
+import { useFileRevision } from '../hooks/useFileRevision';
 import { titleFromPath } from '../commands/builtin/pathUtils';
 import { activeTabInGroup } from '../store/useEditorStore';
 import { fileUriFromPath } from '../utils/uriUtils';
@@ -30,8 +31,8 @@ export function GitDiffEditor({ groupId }: Props) {
   const [binaryPath, setBinaryPath] = useState<string | null>(null);
   const binary = binaryPath !== null && binaryPath === path;
   const gitVersion = useGitStateVersion();
-  // Saving the file changes the work-tree side of an unstaged diff.
-  const [savedVersion, setSavedVersion] = useState(0);
+  // Saving the file changes the work-tree side of an unstaged diff, never a staged one.
+  const savedVersion = useFileRevision(staged ? undefined : path);
   const loadedUriRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -67,13 +68,6 @@ export function GitDiffEditor({ groupId }: Props) {
       diffEditorRef.current = null;
     };
   }, []);
-
-  useEffect(() => {
-    if (!path || staged) return;
-    return window.api.workspace.onChanged(({ path: changed }) => {
-      if (changed === path) setSavedVersion((version) => version + 1);
-    });
-  }, [path, staged]);
 
   useEffect(() => {
     const diffEditor = diffEditorRef.current;

@@ -117,13 +117,6 @@ export interface FileTreeNode {
   children?: FileTreeNode[];
 }
 
-/** The staged version of a file (what the editor gutter compares with). */
-export interface GitBaselineResult {
-  isGitRepo: boolean;
-  /** Empty when the index has no entry for the file (untracked). */
-  content?: string;
-}
-
 /**
  * Changes of a file as in VS Code's Source Control: index → work tree for the
  * Changes section, HEAD → index for Staged Changes (`staged`).
