@@ -4,7 +4,9 @@ import { ensureVscodeServices } from '../vscode/servicesReady';
 import { editorOptions } from './editorOptions';
 import { registerDiffEditor } from './editorRegistry';
 import { getModel } from './models';
-import { pathFromGitDiffUri } from '../git/diffTabs';
+import { gitDiffLabels, parseGitDiffUri } from '../git/diffTabs';
+import { useGitStateVersion } from '../git/gitState';
+import { useFileRevision } from '../hooks/useFileRevision';
 import { titleFromPath } from '../commands/builtin/pathUtils';
 import { activeTabInGroup } from '../store/useEditorStore';
 import { fileUriFromPath } from '../utils/uriUtils';
@@ -19,12 +21,19 @@ export function GitDiffEditor({ groupId }: Props) {
   const diffEditorRef = useRef<monaco.editor.IStandaloneDiffEditor | null>(null);
   const resizeObserverRef = useRef<ResizeObserver | null>(null);
   const tab = activeTabInGroup(groupId);
-  const path = useMemo(() => (tab ? pathFromGitDiffUri(tab.uri) : undefined), [tab?.uri]);
+  const { path, staged } = useMemo(
+    () => (tab ? parseGitDiffUri(tab.uri) : { path: undefined, staged: false }),
+    [tab?.uri],
+  );
   const [editorReady, setEditorReady] = useState(0);
   const [error, setError] = useState<string | null>(null);
   // The path whose content turned out binary; keyed so another tab never inherits it.
   const [binaryPath, setBinaryPath] = useState<string | null>(null);
   const binary = binaryPath !== null && binaryPath === path;
+  const gitVersion = useGitStateVersion();
+  // Saving the file changes the work-tree side of an unstaged diff, never a staged one.
+  const savedVersion = useFileRevision(staged ? undefined : path);
+  const loadedUriRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!containerRef.current || diffEditorRef.current) return;
@@ -66,26 +75,26 @@ export function GitDiffEditor({ groupId }: Props) {
     let cancelled = false;
     setError(null);
     void (async () => {
-      const baseline = await window.api.git.baseline(path);
-      const originalContent = baseline.isGitRepo ? (baseline.content ?? '') : '';
-      const fileUri = fileUriFromPath(path);
+      // Staged Changes: HEAD → index. Changes: index → work tree, as in VS Code.
+      const sides = await window.api.git.textDiff(path, staged);
+      const originalContent = sides.original;
       let modifiedBinary = false;
-      let modifiedContent = getModel(fileUri)?.getValue();
-      if (modifiedContent === undefined) {
-        modifiedContent = tab.uri.startsWith('git-diff:') ? undefined : getModel(tab.uri)?.getValue();
-      }
+      let modifiedContent = sides.modified ?? getModel(fileUriFromPath(path))?.getValue();
       if (modifiedContent === undefined) {
         const file = await window.api.file.read(path).catch(() => ({ content: '', binary: false }));
         modifiedContent = file.content;
         modifiedBinary = file.binary === true;
       }
       if (cancelled) return;
+      // A reload of the same tab keeps the scroll position.
+      const viewState = loadedUriRef.current === tab.uri ? diffEditor.saveViewState() : null;
+      loadedUriRef.current = tab.uri;
       const previous = diffEditor.getModel();
       diffEditor.setModel(null);
       previous?.original.dispose();
       previous?.modified.dispose();
-      // The file on disk arrives flagged; git's HEAD version is still raw text to sniff.
-      const isBinary = modifiedBinary || looksBinary(originalContent) || looksBinary(modifiedContent ?? '');
+      // The file on disk arrives flagged; versions from git are still raw text to sniff.
+      const isBinary = modifiedBinary || looksBinary(originalContent) || looksBinary(modifiedContent);
       setBinaryPath(isBinary ? path : null);
       if (isBinary) return;
       const original = monaco.editor.createModel(
@@ -93,13 +102,13 @@ export function GitDiffEditor({ groupId }: Props) {
         tab.languageId,
         monaco.Uri.parse(`git-original:${encodeURIComponent(path)}`),
       );
-      const content: string = modifiedContent ?? '';
       const modified = monaco.editor.createModel(
-        content,
+        modifiedContent,
         tab.languageId,
         monaco.Uri.parse(`git-modified:${encodeURIComponent(path)}`),
       );
       diffEditor.setModel({ original, modified });
+      if (viewState) diffEditor.restoreViewState(viewState);
       requestAnimationFrame(() => diffEditor.layout());
     })().catch((loadError) => {
       if (!cancelled) setError(loadError instanceof Error ? loadError.message : 'Failed to load changes');
@@ -107,12 +116,12 @@ export function GitDiffEditor({ groupId }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [tab?.uri, path, editorReady]);
+  }, [tab?.uri, path, staged, editorReady, gitVersion, savedVersion]);
 
   return (
     <div className="editor-stack git-diff-stack">
       <div className="git-diff-title">
-        {path ? `${titleFromPath(path)} changes` : 'Changes'}
+        {path ? `${titleFromPath(path)} (${gitDiffLabels(staged).modified})` : 'Changes'}
         {error ? <span>{error}</span> : null}
       </div>
       {/* Stays mounted while hidden: the diff editor lives in it. */}

@@ -117,12 +117,21 @@ export interface FileTreeNode {
   children?: FileTreeNode[];
 }
 
-export interface GitBaselineResult {
+/**
+ * Changes of a file as in VS Code's Source Control: index → work tree for the
+ * Changes section, HEAD → index for Staged Changes (`staged`).
+ */
+export interface GitDiffRequest {
+  path: string;
+  staged: boolean;
+}
+
+/** Both sides of a changed text file; a side missing from its version is empty. */
+export interface GitTextDiffResult {
   isGitRepo: boolean;
-  tracked: boolean;
-  rootPath?: string;
-  content?: string;
-  error?: string;
+  original: string;
+  /** The index version (staged diffs); undefined when the right side is the work tree. */
+  modified?: string;
 }
 
 /** Both sides of a changed image as data URLs; a side is absent when the image was added or deleted. */

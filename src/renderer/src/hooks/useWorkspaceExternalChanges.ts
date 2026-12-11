@@ -1,31 +1,31 @@
 import { useEffect } from 'react';
+import { isGitMetadataPath, notifyGitStateChanged, onGitStateChanged } from '../git/gitState';
 import { useEditorStore } from '../store/useEditorStore';
-
-function isGitMetadataPath(path: string): boolean {
-  return path.split(/[\\/]/).includes('.git');
-}
 
 export function useWorkspaceExternalChanges(): void {
   useEffect(() => {
-    const unsubscribe = window.api.workspace.onChanged(({ path }) => {
+    // Gutters compare with the index: reload them once a git command has settled.
+    const unsubscribeGit = onGitStateChanged(() => {
       void (async () => {
-        const [{ refreshVisibleGitGutters, refreshVisibleGitGuttersForPath }, gitGutter, models] =
-          await Promise.all([
-            import('../editor/editorRegistry'),
-            import('../editor/gitGutter'),
-            import('../editor/models'),
-          ]);
+        const [{ refreshVisibleGitGutters }, { invalidateAllGitBaselines }] = await Promise.all([
+          import('../editor/editorRegistry'),
+          import('../editor/gitGutter'),
+        ]);
+        invalidateAllGitBaselines();
+        refreshVisibleGitGutters();
+      })();
+    });
 
-        if (!path) {
-          refreshVisibleGitGutters();
-          return;
-        }
-
-        if (isGitMetadataPath(path)) {
-          gitGutter.invalidateAllGitBaselines();
-          refreshVisibleGitGutters();
-          return;
-        }
+    const unsubscribe = window.api.workspace.onChanged(({ path }) => {
+      if (!path || isGitMetadataPath(path)) {
+        notifyGitStateChanged();
+        return;
+      }
+      void (async () => {
+        const [{ refreshVisibleGitGuttersForPath }, models] = await Promise.all([
+          import('../editor/editorRegistry'),
+          import('../editor/models'),
+        ]);
 
         const tabs = useEditorStore.getState().tabs.filter((tab) => tab.path === path);
         await Promise.all(
@@ -43,6 +43,9 @@ export function useWorkspaceExternalChanges(): void {
         refreshVisibleGitGuttersForPath(path);
       })();
     });
-    return unsubscribe;
+    return () => {
+      unsubscribeGit();
+      unsubscribe();
+    };
   }, []);
 }

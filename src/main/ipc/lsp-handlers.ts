@@ -127,8 +127,19 @@ export function registerLspHandlers(): void {
   ipcMain.handle(IPC.lspStart, async (event, opts: LspStartOptions) => {
     try {
       const win = BrowserWindow.fromWebContents(event.sender);
-      // Language servers run on this machine: not for files on an SSH host yet.
-      if (win && isRemoteWindow(win)) return { error: notAvailableRemotelyMessage };
+      if (win && isRemoteWindow(win)) {
+        // Language servers run on this machine, so most cannot see the files of
+        // an SSH host. The JSON server only needs the open documents, which the
+        // client sends it, and downloads schemas itself: run it here, from the
+        // home folder since the workspace path only exists on the host.
+        if (languageServerFor(opts.languageId)?.command !== 'vscode-json-languageserver') {
+          return { error: notAvailableRemotelyMessage };
+        }
+        await userPathReady();
+        const server = { ...resolveServer(opts.languageId, opts.rootUri), cwd: app.getPath('home') };
+        if (event.sender.isDestroyed()) return { error: 'Window closed.' };
+        return { connectionId: managerFor(event.sender).start(opts, server), location: 'on this machine' };
+      }
       if (languageServerFor(opts.languageId)?.command === 'typescript-language-server') {
         const refusal = await workspaceTypeScriptAllowed(event.sender, opts.rootUri);
         if (refusal) return { error: refusal };

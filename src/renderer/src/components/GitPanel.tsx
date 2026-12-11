@@ -117,7 +117,8 @@ const headerIcons = {
   ),
 };
 
-const openFile = (file: GitChangedFile) => openGitChanges(file.path);
+const openStagedChanges = (file: GitChangedFile) => openGitChanges(file.path, true);
+const openUnstagedChanges = (file: GitChangedFile) => openGitChanges(file.path);
 
 /** Source Control sidebar view: changed files as a folder tree, stage/unstage, commit, pull and push. */
 export function GitPanel() {
@@ -383,7 +384,7 @@ export function GitPanel() {
             files={stagedFiles}
             disabled={Boolean(busy)}
             onAction={stageOrUnstage}
-            onOpen={openFile}
+            onOpen={openStagedChanges}
           />
         ) : null}
         {rootPath && hasFetched && !error && unstagedFiles.length > 0 ? (
@@ -393,7 +394,7 @@ export function GitPanel() {
             files={unstagedFiles}
             disabled={Boolean(busy)}
             onAction={stageOrUnstage}
-            onOpen={openFile}
+            onOpen={openUnstagedChanges}
             onDiscard={discard}
           />
         ) : null}
