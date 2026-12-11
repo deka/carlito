@@ -11,7 +11,7 @@ import type { WorkspaceFolderResult } from './file-types';
 export interface RemoteCapabilities {
   /** `git`: Source Control, tree decorations and gutters. */
   git: boolean;
-  /** `rg` (ripgrep): Find in Files. */
+  /** `rg` (ripgrep): Find in Files honours .gitignore (it falls back to grep without it). */
   search: boolean;
   /** `inotifywait` (inotify-tools): refresh on changes made outside Carlito. */
   watch: boolean;

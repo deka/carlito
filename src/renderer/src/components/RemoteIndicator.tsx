@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useEditorStore } from '../store/useEditorStore';
 
 /** Not wired over SSH yet, whatever the host has installed. */
-const notYetRemote = 'Find in Files, language servers and the agent';
+const notYetRemote = 'language servers (except JSON) and the agent';
 
 /** Status bar item for a folder on an SSH host: where it is, what works, reconnect when lost. */
 export function RemoteIndicator() {
@@ -28,7 +28,6 @@ export function RemoteIndicator() {
 
   const missing = [
     remote.capabilities.git ? null : 'git',
-    remote.capabilities.search ? null : 'rg (ripgrep)',
     remote.capabilities.watch ? null : 'inotifywait (inotify-tools)',
   ].filter(Boolean);
   const title = lost
@@ -39,6 +38,9 @@ export function RemoteIndicator() {
         remote.capabilities.watch
           ? null
           : 'inotifywait is not installed there: changes made outside Carlito show up when the folder is reopened.',
+        remote.capabilities.search
+          ? null
+          : 'ripgrep (rg) is not installed there: Find in Files uses grep, which ignores .gitignore files.',
         missing.length > 0 ? `Missing on ${remote.host}: ${missing.join(', ')}.` : null,
       ]
         .filter(Boolean)

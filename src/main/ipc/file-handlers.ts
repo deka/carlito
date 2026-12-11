@@ -26,6 +26,7 @@ import {
   notAvailableRemotelyMessage,
   openWindowWorkspace,
   registerAllowedFile,
+  remoteConnectionFor,
   watchWorkspaceDirectory,
   windowFromEvent,
   workspaceFolderResult,
@@ -310,9 +311,13 @@ export function registerFileHandlers(): void {
 
   ipcMain.handle(IPC.workspaceSearch, async (event, request: WorkspaceSearchRequest) => {
     const win = windowFromEvent(event);
-    if (isRemoteWindow(win)) return { matches: [], truncated: false, error: notAvailableRemotelyMessage };
-    const rootPath = await authorizeWindowPath(win, workspaceRootFor(win));
-    return searchWorkspace(rootPath, request);
+    const rootPath = await authorizeWorkspacePath(win, workspaceRootFor(win));
+    // ripgrep runs where the files are: on the SSH host for a remote window.
+    const connection = remoteConnectionFor(win);
+    if (isRemoteWindow(win) && !connection) {
+      return { matches: [], truncated: false, error: 'Not connected to the remote host yet.' };
+    }
+    return searchWorkspace(rootPath, request, connection);
   });
 
   ipcMain.handle(
@@ -322,8 +327,8 @@ export function registerFileHandlers(): void {
       const files: WorkspaceReplaceFileResult[] = [];
       for (const file of request.files) {
         try {
-          const authorizedPath = await authorizeWindowPath(win, file.path);
-          files.push(await replaceInFile(authorizedPath, file.edits));
+          const authorizedPath = await authorizeWorkspacePath(win, file.path);
+          files.push(await replaceInFile(workspaceFsFor(win), authorizedPath, file.edits));
         } catch (error) {
           files.push({
             path: file.path,
